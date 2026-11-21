@@ -47,4 +47,9 @@ public/uploads/*
 !public/uploads/routes/.gitkeep
 !public/uploads/reviews/.gitkeep
 
+# Python cache
+__pycache__/
+*.pyc
+
+
 
