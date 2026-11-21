@@ -4,7 +4,7 @@ This document details all supported external third-party APIs, B2B Partner API c
 
 ---
 
-## 📋 Table of Contents
+## Table of Contents
 1. [Overview & Supported APIs](#1-overview--supported-apis)
 2. [Secure B2B Partner API Channel](#2-secure-b2b-partner-api-channel)
    - [Authentication Header](#authentication-header)
@@ -275,7 +275,7 @@ Protected admin endpoints to update an inquiry's status (`UNREAD`, `READ`, `REPL
 
 ```env
 # Database Connection
-DATABASE_URL="file:./dev.db"
+DATABASE_URL="postgresql://francego_user:STRONG_PASSWORD@localhost:5432/francego_db?schema=public"
 
 # Admin Authentication & Security
 ADMIN_EMAIL="admin@francego.com"
@@ -290,11 +290,11 @@ TRIPADVISOR_API_KEY="your_tripadvisor_api_key_here"
 TRIPADVISOR_LOCATION_ID="12345678"
 
 # SMTP Email Dispatch
-SMTP_HOST="smtp-mail.outlook.com"
+SMTP_HOST="smtp.gmail.com"
 SMTP_PORT="587"
 SMTP_SECURE="false"
-SMTP_USER="projet15df@outlook.fr"
-SMTP_PASS="your-app-password-here"
+SMTP_USER="francegotransfers@gmail.com"
+SMTP_PASS="your-gmail-app-password"
 ADMIN_DISPATCH_EMAIL="projet15df@outlook.fr"
 ```
 
@@ -325,7 +325,7 @@ async function createPartnerBooking() {
     partnerReference: "PARTNER-1029"
   };
 
-  const response = await fetch("https://your-domain.com/api/v1/partner/bookings", {
+  const response = await fetch("https://francegotransfers.io/api/v1/partner/bookings", {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -344,7 +344,7 @@ async function createPartnerBooking() {
 ```typescript
 async function getPartnerBookingStatus(bookingRef: string) {
   const response = await fetch(
-    `https://your-domain.com/api/v1/partner/bookings/${encodeURIComponent(bookingRef)}`,
+    `https://francegotransfers.io/api/v1/partner/bookings/${encodeURIComponent(bookingRef)}`,
     {
       method: "GET",
       headers: {
@@ -362,7 +362,7 @@ async function getPartnerBookingStatus(bookingRef: string) {
 ### C. cURL Quick Test
 
 ```bash
-curl -X POST https://your-domain.com/api/v1/partner/bookings \
+curl -X POST https://francegotransfers.io/api/v1/partner/bookings \
   -H "Content-Type: application/json" \
   -H "X-API-Key: ffs_partner_live_secret_key_2026" \
   -d '{

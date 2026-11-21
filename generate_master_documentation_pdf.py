@@ -21,15 +21,15 @@ COMMON_CSS = """
     size: A4;
     margin: 16mm 14mm 16mm 14mm;
     @top-right {
-        content: "FranceGo VIP Transfers & Tours | Master Platform Documentation";
+        content: "FranceGo VIP Transfers & Tours | Technical Platform Documentation";
         font-size: 8pt;
-        color: #94a3b8;
+        color: #64748b;
         font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     }
     @bottom-left {
-        content: "CONFIDENTIAL & PROPRIETARY — SYSTEM SPECIFICATION & DEPLOYMENT MANUAL";
+        content: "FranceGo VIP Transfers & Tours — System Specification & Operations Manual";
         font-size: 8pt;
-        color: #94a3b8;
+        color: #64748b;
         font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     }
     @bottom-right {
@@ -380,7 +380,7 @@ html_content = f"""<!DOCTYPE html>
 <!-- COVER PAGE                                                                -->
 <!-- ========================================================================= -->
 <div class="cover-page">
-    <div class="cover-badge-top">⚜️ FRANCEGO VIP TRANSFERS &amp; TOURS ⚜️</div>
+    <div class="cover-badge-top">FRANCEGO VIP TRANSFERS &amp; TOURS</div>
     <div class="cover-title">Complete Platform Technical Manual &amp; Deployment Guide</div>
     <div class="cover-subtitle">
         Authoritative architectural reference, B2B REST API integration manual, dynamic auto-rate pricing engine, relational database dictionary, and enterprise Linux VPS deployment manual.
@@ -400,7 +400,7 @@ html_content = f"""<!DOCTYPE html>
             <tr style="background: none;"><td style="border: none; padding: 4px 0;"><strong>Back-Office Security Portal:</strong></td><td style="border: none; padding: 4px 0;"><code>/ffs-portal-sec-99x</code> (Encrypted Session + 20-min Auto Timeout)</td></tr>
             <tr style="background: none;"><td style="border: none; padding: 4px 0;"><strong>24/7 Operations Hotline:</strong></td><td style="border: none; padding: 4px 0;">+33 7 81 11 83 94 | <code>projet15df@outlook.fr</code></td></tr>
             <tr style="background: none;"><td style="border: none; padding: 4px 0;"><strong>Release &amp; Audit Date:</strong></td><td style="border: none; padding: 4px 0;">November 2026</td></tr>
-            <tr style="background: none;"><td style="border: none; padding: 4px 0;"><strong>Document Classification:</strong></td><td style="border: none; padding: 4px 0;"><span class="badge badge-gold">CONFIDENTIAL &amp; PROPRIETARY</span></td></tr>
+            <tr style="background: none;"><td style="border: none; padding: 4px 0;"><strong>Document Status:</strong></td><td style="border: none; padding: 4px 0;"><span class="badge badge-green">OFFICIAL SYSTEM SPECIFICATION</span></td></tr>
         </table>
     </div>
 </div>
@@ -704,186 +704,283 @@ Flight arriving from New York JFK Terminal 2E. 2 adults, 1 child.
 <!-- ========================================================================= -->
 <h1>6. B2B Partner REST API Reference &amp; Integration Guide</h1>
 
-<p>The FranceGo B2B Partner API provides travel agencies, hotel concierges, tour operators, and corporate booking systems programmatic access to live pricing and automated reservation submission.</p>
+<p>FranceGo provides a secure, enterprise B2B API gateway enabling second-party partner websites, travel agencies, and affiliate portals to transmit transfer bookings directly into the database and back-office admin suite.</p>
 
-<h2>Authentication &amp; Security Headers</h2>
-<p>All partner requests must supply an authorized API key in the <code>X-API-Key</code> HTTP request header. The server performs constant-time string comparison (<code>crypto.timingSafeEqual</code>) to prevent timing-based side-channel attacks.</p>
-
-<pre>
-Content-Type: application/json
-X-API-Key: ffs_live_9b4e1872a0f845d0b135c91f6e2410a8
-</pre>
-
-<h2>HTTP Response Status Codes</h2>
 <table>
-    <tr><th>HTTP Code</th><th>Status</th><th>Meaning</th></tr>
-    <tr><td><code>200 OK</code></td><td>Success</td><td>Data successfully retrieved.</td></tr>
-    <tr><td><code>201 Created</code></td><td>Booking Created</td><td>Reservation successfully created and email vouchers dispatched.</td></tr>
-    <tr><td><code>400 Bad Request</code></td><td>Validation Error</td><td>Missing required fields or invalid vehicle class identifier.</td></tr>
-    <tr><td><code>401 Unauthorized</code></td><td>Authentication Failure</td><td>Missing, malformed, or invalid <code>X-API-Key</code>.</td></tr>
-    <tr><td><code>404 Not Found</code></td><td>Not Found</td><td>Target booking reference or location shortCode does not exist.</td></tr>
-    <tr><td><code>429 Too Many Requests</code></td><td>Rate Limited</td><td>Request rate exceeded API quota.</td></tr>
-    <tr><td><code>500 Server Error</code></td><td>Internal Failure</td><td>Server error; operations dispatch team is alerted.</td></tr>
+    <tr><th>API Service</th><th>Integration Purpose</th><th>Status</th><th>Auth Method</th></tr>
+    <tr><td><strong>B2B Partner API</strong></td><td>Live route/pricing catalog, reservation transmission &amp; status tracking</td><td><span class="badge badge-green">LIVE</span></td><td>API Key (<code>X-API-Key</code> or <code>Bearer</code>)</td></tr>
+    <tr><td><strong>TripAdvisor Content API</strong></td><td>Live customer reviews &amp; official rating badge (e.g., 4.9/5.0 score)</td><td><span class="badge badge-blue">SUPPORTED</span></td><td>API Key (<code>TRIPADVISOR_API_KEY</code>)</td></tr>
+    <tr><td><strong>Google Places API</strong></td><td>Google business profile ratings &amp; reviews sync</td><td><span class="badge badge-blue">SUPPORTED</span></td><td>API Key (<code>GOOGLE_PLACES_API_KEY</code>)</td></tr>
+    <tr><td><strong>Transactional Email API</strong></td><td>Passenger HTML receipts &amp; Admin WhatsApp dispatch alerts</td><td><span class="badge badge-green">LIVE</span></td><td>SMTP / App Password (Nodemailer)</td></tr>
+    <tr><td><strong>Internal Reviews Endpoint</strong></td><td>Unified ratings payload (<code>/api/reviews/external</code>)</td><td><span class="badge badge-green">LIVE</span></td><td>Public REST (1-hr ISR Cache)</td></tr>
+    <tr><td><strong>Contact Inquiry API</strong></td><td>Customer contact submissions (<code>/api/contact</code>) &amp; Admin CRM</td><td><span class="badge badge-green">LIVE</span></td><td>Public POST / Admin Session Cookie</td></tr>
 </table>
 
-<h2>Endpoint 1: Create B2B Partner Booking</h2>
-<p><span class="badge badge-green">POST</span> <code>/api/v1/partner/bookings</code></p>
-<p>Registers a confirmed chauffeur reservation in FranceGo's dispatch database, triggers customer email vouchers, and creates a WhatsApp dispatch alert.</p>
+<div class="callout callout-gold">
+    <div class="callout-title">Live Admin Panel Sync Architecture:</div>
+    Whenever an administrator creates, edits, or updates locations (<code>/ffs-portal-sec-99x/locations</code>), categories, or route prices (<code>/ffs-portal-sec-99x/routes</code>) in the Admin Panel, those changes are immediately stored in Prisma (<code>db.location</code> and <code>db.route</code>). Both the Public Website Booking Engine and the Partner API read directly from this live database—no redeployment or code changes required.
+</div>
 
-<h3>Request Body (JSON)</h3>
+<h2>Authentication Header</h2>
+<p>All B2B Partner requests MUST include the secret <code>X-API-Key</code> header (validated using constant-time <code>crypto.timingSafeEqual</code> comparison):</p>
+<pre>X-API-Key: ffs_partner_live_secret_key_2026</pre>
+<p>Alternatively, standard HTTP Bearer token syntax is supported:</p>
+<pre>Authorization: Bearer ffs_partner_live_secret_key_2026</pre>
+
+<h2>Supported Location Codes</h2>
+<table>
+    <tr><th>Short Code</th><th>Location Name</th><th>Category</th></tr>
+    <tr><td><code>CDG</code></td><td>Paris Charles de Gaulle Airport</td><td><code>AIRPORT</code></td></tr>
+    <tr><td><code>ORY</code></td><td>Paris Orly Airport</td><td><code>AIRPORT</code></td></tr>
+    <tr><td><code>BVA</code></td><td>Paris Beauvais Tillé Airport</td><td><code>AIRPORT</code></td></tr>
+    <tr><td><code>DLP</code></td><td>Disneyland Paris Hotels &amp; Parks</td><td><code>AMUSEMENT_PARK</code></td></tr>
+    <tr><td><code>AST</code></td><td>Parc Astérix Resort &amp; Theme Park</td><td><code>AMUSEMENT_PARK</code></td></tr>
+    <tr><td><code>PAR</code></td><td>Paris City Center (All Arrondissements)</td><td><code>CITY_CENTER</code></td></tr>
+    <tr><td><code>GDN</code></td><td>Gare du Nord &amp; Paris Train Stations</td><td><code>TRAIN_STATION</code></td></tr>
+    <tr><td><code>VERS</code></td><td>Château de Versailles &amp; Hotels</td><td><code>PALACE</code></td></tr>
+    <tr><td><code>GIV</code></td><td>Fondation Claude Monet Giverny &amp; Village</td><td><code>PALACE</code></td></tr>
+    <tr><td><code>FON</code></td><td>Château de Fontainebleau &amp; Barbizon</td><td><code>PALACE</code></td></tr>
+    <tr><td><code>CHA</code></td><td>Champagne Region &amp; Reims Cathedral</td><td><code>PALACE</code></td></tr>
+    <tr><td><code>NOR</code></td><td>Normandy D-Day Beaches &amp; Caen</td><td><code>PALACE</code></td></tr>
+    <tr><td><code>MSM</code></td><td>Mont Saint-Michel Abbey &amp; Bay</td><td><code>PALACE</code></td></tr>
+    <tr><td><code>LOI</code></td><td>Loire Valley Châteaux &amp; Amboise</td><td><code>PALACE</code></td></tr>
+</table>
+
+<h2>Supported Vehicle Tiers</h2>
+<table>
+    <tr><th>Vehicle Tier Identifier</th><th>Display Label</th><th>Passenger Capacity</th><th>Luggage Capacity</th></tr>
+    <tr><td><code>SEDAN</code></td><td>Berline Sedan</td><td>1–3 Passengers</td><td>3 Luggage Items</td></tr>
+    <tr><td><code>ECONOMY_VAN</code></td><td>Economy Minivan</td><td>1–8 Passengers</td><td>8 Luggage Items</td></tr>
+    <tr><td><code>BUSINESS_VAN</code></td><td>VIP Business Van</td><td>1–7 Passengers</td><td>7 Luggage Items</td></tr>
+    <tr><td><code>MINIBUS</code></td><td>Executive Group Minibus</td><td>1–16 Passengers</td><td>16 Luggage Items</td></tr>
+</table>
+
+<div class="page-break"></div>
+
+<h2>Endpoint 1: Fetch Live Locations, Routes &amp; Prices</h2>
+<p><span class="badge badge-blue">GET</span> <code>/api/v1/partner/routes</code></p>
+<p>Returns all active locations, categories, and routes with their live admin-configured prices directly from the database.</p>
+
+<h3>Success Response (<code>200 OK</code>)</h3>
+<pre>{{
+  "success": true,
+  "updatedAt": "2026-10-05T00:55:00.000Z",
+  "categories": [
+    {{ "key": "AIRPORT", "name": "Paris Airports", "sortOrder": 1 }},
+    {{ "key": "AMUSEMENT_PARK", "name": "Euro Disney &amp; Theme Parks", "sortOrder": 2 }},
+    {{ "key": "CITY_CENTER", "name": "Paris City &amp; Hotels", "sortOrder": 3 }},
+    {{ "key": "TRAIN_STATION", "name": "Paris Train Stations", "sortOrder": 4 }},
+    {{ "key": "PALACE", "name": "Excursions &amp; Historic Places", "sortOrder": 5 }}
+  ],
+  "locations": [
+    {{
+      "id": "clx...",
+      "shortCode": "CDG",
+      "name": "Paris Charles de Gaulle Airport",
+      "category": "AIRPORT"
+    }},
+    {{
+      "id": "clx...",
+      "shortCode": "DLP",
+      "name": "Disneyland Paris Hotels &amp; Parks",
+      "category": "AMUSEMENT_PARK"
+    }}
+  ],
+  "routes": [
+    {{
+      "id": "clx...",
+      "slug": "cdg-to-disneyland-paris",
+      "originCode": "CDG",
+      "originName": "Paris Charles de Gaulle Airport",
+      "destinationCode": "DLP",
+      "destinationName": "Disneyland Paris Hotels &amp; Parks",
+      "distanceKm": 45,
+      "estDurationMinutes": 45,
+      "pricingEur": {{
+        "SEDAN": 70,
+        "ECONOMY_VAN": 90,
+        "BUSINESS_VAN": 120,
+        "MINIBUS": 180
+      }}
+    }}
+  ]
+}}</pre>
+
+<h2>Endpoint 2: Create Partner Booking</h2>
+<p><span class="badge badge-green">POST</span> <code>/api/v1/partner/bookings</code></p>
+<p>Creates a new transfer reservation in the database and dispatches confirmation receipts to both the passenger and the admin dispatch team.</p>
+
+<h3>Request Payload Schema</h3>
 <pre>{{
   "originCode": "CDG",
   "destinationCode": "DLP",
-  "pickupAddress": "Terminal 2E, Charles de Gaulle Airport",
-  "dropoffAddress": "Disney's Newport Bay Club, Disneyland Paris",
-  "pickupDateTime": "2026-11-25T14:30:00Z",
+  "pickupAddress": "CDG Terminal 2F Arrival Gate",
+  "dropoffAddress": "Disneyland Sequoia Lodge Hotel",
+  "pickupDateTime": "2026-09-10T14:30:00Z",
   "returnDateTime": null,
   "vehicleTier": "ECONOMY_VAN",
   "passengers": 4,
   "luggageCount": 4,
   "babySeats": 1,
-  "boosterSeats": 1,
-  "flightNumber": "AF 1234",
-  "customerName": "Sarah Jenkins",
-  "customerEmail": "sarah.jenkins@example.com",
-  "customerPhone": "+447911123456",
-  "notes": "Terminal 2E arrivals. Flight tracked live.",
-  "partnerReference": "TMC-2026-8819"
+  "boosterSeats": 0,
+  "flightNumber": "AF1234",
+  "customerName": "Robert Brown",
+  "customerEmail": "robert@partner-agency.com",
+  "customerPhone": "+33612345678",
+  "notes": "VIP Meet &amp; Greet required",
+  "partnerReference": "PARTNER-REF-9921"
 }}</pre>
 
 <h3>Success Response (<code>201 Created</code>)</h3>
 <pre>{{
   "success": true,
   "message": "Partner booking created and confirmation emails dispatched.",
-  "bookingRef": "FGO-B2B-892104",
+  "bookingRef": "FGO-B2B-894102",
   "status": "PENDING",
   "totalFareEur": 90,
-  "partnerReference": "TMC-2026-8819",
+  "partnerReference": "PARTNER-REF-9921",
   "route": "Paris Charles de Gaulle Airport (CDG) → Disneyland Paris Hotels &amp; Parks (DLP)",
-  "pickupDateTime": "2026-11-25T14:30:00.000Z"
+  "pickupDateTime": "2026-09-10T14:30:00.000Z",
+  "adminPanelUrl": "/ffs-portal-sec-99x/bookings"
 }}</pre>
 
 <div class="page-break"></div>
 
-<h2>Endpoint 2: Retrieve Booking by Reference</h2>
-<p><span class="badge badge-blue">GET</span> <code>/api/v1/partner/bookings/{{bookingRef}}</code></p>
-<p>Returns the live status, customer details, and vehicle assignment of an existing reservation.</p>
+<h2>Endpoint 3: Get Booking Status</h2>
+<p><span class="badge badge-blue">GET</span> <code>/api/v1/partner/bookings/[bookingRef]</code></p>
+<p>Polls live reservation status (<code>PENDING</code>, <code>CONFIRMED</code>, <code>DISPATCHED</code>, <code>COMPLETED</code>, <code>CANCELLED</code>) from the database.</p>
 
 <h3>Success Response (<code>200 OK</code>)</h3>
 <pre>{{
   "success": true,
-  "booking": {{
-    "bookingRef": "FGO-B2B-892104",
-    "status": "CONFIRMED",
-    "customerName": "Sarah Jenkins",
-    "customerPhone": "+447911123456",
-    "origin": "Paris Charles de Gaulle Airport (CDG)",
-    "destination": "Disneyland Paris Hotels &amp; Parks (DLP)",
-    "pickupAddress": "Terminal 2E, Charles de Gaulle Airport",
-    "dropoffAddress": "Disney's Newport Bay Club, Disneyland Paris",
-    "pickupDateTime": "2026-11-25T14:30:00.000Z",
-    "vehicleTier": "ECONOMY_VAN",
-    "totalFareEur": 90,
-    "createdAt": "2026-11-21T10:15:30.000Z"
-  }}
+  "bookingRef": "FGO-B2B-894102",
+  "status": "PENDING",
+  "customerName": "Robert Brown",
+  "customerEmail": "robert@partner-agency.com",
+  "customerPhone": "+33612345678",
+  "origin": {{
+    "name": "Paris Charles de Gaulle Airport",
+    "shortCode": "CDG"
+  }},
+  "destination": {{
+    "name": "Disneyland Paris Hotels &amp; Parks",
+    "shortCode": "DLP"
+  }},
+  "pickupAddress": "CDG Terminal 2F Arrival Gate",
+  "dropoffAddress": "Disneyland Sequoia Lodge Hotel",
+  "pickupDateTime": "2026-09-10T14:30:00.000Z",
+  "vehicleTier": "ECONOMY_VAN",
+  "passengers": 4,
+  "totalFareEur": 90,
+  "flightOrTrainNumber": "AF1234",
+  "notes": "[B2B Partner Booking | Ref: PARTNER-REF-9921] VIP Meet &amp; Greet required",
+  "createdAt": "2026-09-06T17:12:30.000Z",
+  "updatedAt": "2026-09-06T17:12:30.000Z"
 }}</pre>
-
-<h2>Endpoint 3: Query Active Routes &amp; Pricing Catalog</h2>
-<p><span class="badge badge-blue">GET</span> <code>/api/v1/partner/routes</code></p>
-<p>Returns all active fixed routes, distances, durations, and vehicle fares in real time.</p>
-
-<h3>Success Response (<code>200 OK</code>)</h3>
-<pre>{{
-  "success": true,
-  "count": 25,
-  "routes": [
-    {{
-      "slug": "cdg-to-disneyland-paris",
-      "origin": "Paris Charles de Gaulle Airport (CDG)",
-      "destination": "Disneyland Paris Hotels &amp; Parks (DLP)",
-      "distanceKm": 45.0,
-      "estDurationMinutes": 45,
-      "sedanPriceEur": 70,
-      "economyVanPriceEur": 90,
-      "businessVanPriceEur": 120,
-      "minibusPriceEur": 180
-    }},
-    {{
-      "slug": "cdg-to-paris-city",
-      "origin": "Paris Charles de Gaulle Airport (CDG)",
-      "destination": "Paris City Center (PAR)",
-      "distanceKm": 32.0,
-      "estDurationMinutes": 50,
-      "sedanPriceEur": 65,
-      "economyVanPriceEur": 80,
-      "businessVanPriceEur": 110,
-      "minibusPriceEur": 160
-    }}
-  ]
-}}</pre>
-
-<h2>Integration Code Samples</h2>
-
-<h3>Python</h3>
-<pre>
-import requests
-
-url = "https://francegotransfers.io/api/v1/partner/bookings"
-headers = {{
-    "Content-Type": "application/json",
-    "X-API-Key": "your_b2b_secret_partner_key"
-}}
-payload = {{
-    "originCode": "CDG",
-    "destinationCode": "PAR",
-    "pickupAddress": "CDG Terminal 2F Arrivals",
-    "dropoffAddress": "Hôtel de Crillon, 10 Place de la Concorde, 75008 Paris",
-    "pickupDateTime": "2026-11-28T09:00:00Z",
-    "vehicleTier": "BUSINESS_VAN",
-    "passengers": 2,
-    "luggageCount": 3,
-    "customerName": "Lord Alistair Sterling",
-    "customerEmail": "a.sterling@london.co.uk",
-    "customerPhone": "+447812345678"
-}}
-
-response = requests.post(url, json=payload, headers=headers)
-print(response.status_code, response.json())
-</pre>
 
 <div class="page-break"></div>
 
 <!-- ========================================================================= -->
-<!-- 7. INTERNAL WEB SERVICES & INTEGRATION ENDPOINTS                          -->
+<!-- 7. EXTERNAL APIS, INTERNAL WEB SERVICES & CODE EXAMPLES                   -->
 <!-- ========================================================================= -->
-<h1>7. Internal Web Services &amp; Integration Endpoints</h1>
+<h1>7. External Third-Party APIs &amp; Internal REST Services</h1>
 
-<p>FranceGo operates several internal REST APIs that power the web interface and background operations.</p>
+<h2>A. External Third-Party APIs</h2>
+<ul>
+    <li><strong>TripAdvisor Content API:</strong> Endpoint <code>https://api.content.tripadvisor.com/api/v1/location/{{locationId}}/details</code>. Dynamically pulls live location rating score, total review count, and official web link (cached for 1 hour via Next.js <code>revalidate: 3600</code>). Configured via <code>TRIPADVISOR_API_KEY</code> and <code>TRIPADVISOR_LOCATION_ID</code>.</li>
+    <li><strong>Google Places API:</strong> Endpoint <code>https://maps.googleapis.com/maps/api/place/details/json</code>. Synchronizes Google business ratings and reviews. Configured via <code>GOOGLE_PLACES_API_KEY</code>.</li>
+    <li><strong>Transactional Mail SMTP API:</strong> Dispatches dual HTML email receipts (Passenger Voucher &amp; Admin Dispatch Alert). Sanitized via <code>escapeHtml()</code>. If unconfigured, bookings still complete safely.</li>
+</ul>
 
-<h2>Internal API Directory</h2>
+<h2>B. Internal REST Endpoints Directory</h2>
 <table>
     <tr><th>Path</th><th>Method</th><th>Access</th><th>Functionality</th></tr>
-    <tr><td><code>/api/maps/autocomplete</code></td><td><span class="badge badge-green">POST</span></td><td>Public</td><td>Proxies Google Places API with France bounding (<code>country:fr</code>) and token caching.</td></tr>
+    <tr><td><code>/api/reviews/external</code></td><td><span class="badge badge-blue">GET</span></td><td>Public</td><td>Returns unified live ratings and review counts from TripAdvisor/Google.</td></tr>
+    <tr><td><code>/api/contact</code></td><td><span class="badge badge-green">POST</span></td><td>Public</td><td>Submits customer inquiries (rate-limited to 5/hr per IP).</td></tr>
+    <tr><td><code>/api/contact</code></td><td><span class="badge badge-blue">GET</span></td><td>Admin Only</td><td>Lists all contact inquiries ordered by <code>createdAt DESC</code>.</td></tr>
+    <tr><td><code>/api/contact/[id]</code></td><td><span class="badge badge-gold">PATCH</span> / <span class="badge badge-red">DELETE</span></td><td>Admin Only</td><td>Updates inquiry status (UNREAD, READ, REPLIED) or permanently removes record.</td></tr>
+    <tr><td><code>/api/maps/autocomplete</code></td><td><span class="badge badge-green">POST</span></td><td>Public</td><td>Proxies Google Places API with France bounding (<code>country:fr</code>).</td></tr>
     <tr><td><code>/api/maps/distance</code></td><td><span class="badge badge-green">POST</span></td><td>Public</td><td>Smart Zone Matching, Google Routes distance compute, and floor pricing application.</td></tr>
-    <tr><td><code>/api/contact</code></td><td><span class="badge badge-green">POST</span> / <span class="badge badge-blue">GET</span></td><td>Public / Admin</td><td>Submits customer inquiries; GET retrieves messages for admin back-office.</td></tr>
-    <tr><td><code>/api/contact/[id]</code></td><td><span class="badge badge-blue">PATCH</span> / <span class="badge badge-red">DELETE</span></td><td>Admin Only</td><td>Updates message read status or permanently removes inquiries.</td></tr>
-    <tr><td><code>/api/reviews/upload</code></td><td><span class="badge badge-green">POST</span></td><td>Public</td><td>Accepts passenger photo uploads, validates file types (JPEG/PNG/WebP), and compresses images.</td></tr>
-    <tr><td><code>/api/admin/upload-image</code></td><td><span class="badge badge-green">POST</span></td><td>Admin Only</td><td>Uploads hero banner slides and route showcase photography to <code>/uploads/</code>.</td></tr>
-    <tr><td><code>/api/reviews/external</code></td><td><span class="badge badge-blue">GET</span></td><td>Public / Cached</td><td>Fetches live ratings and reviews from TripAdvisor and Google Maps APIs.</td></tr>
-    <tr><td><code>/uploads/[folder]/[filename]</code></td><td><span class="badge badge-blue">GET</span></td><td>Public</td><td>High-performance static file delivery with HTTP 304 caching and disk fallback.</td></tr>
+    <tr><td><code>/api/reviews/upload</code></td><td><span class="badge badge-green">POST</span></td><td>Public</td><td>Accepts passenger review photo uploads (JPEG/PNG/WebP, &lt; 5MB).</td></tr>
+    <tr><td><code>/uploads/[folder]/[filename]</code></td><td><span class="badge badge-blue">GET</span></td><td>Public</td><td>High-performance static file delivery with HTTP 304 disk caching.</td></tr>
 </table>
 
-<h2>Distance API Logic (<code>/api/maps/distance</code>)</h2>
-<p>The distance calculation endpoint implements high-performance caching to prevent redundant Google Maps billing:</p>
+<h2>C. Code Integration Examples</h2>
+
+<h3>1. Partner Website (TypeScript / JavaScript POST)</h3>
 <pre>
-// In-Memory Normalized Cache
-const cacheKey = `${{origin.trim().toLowerCase()}}|${{destination.trim().toLowerCase()}}`;
-if (distanceCache.has(cacheKey)) {{
-  const cached = distanceCache.get(cacheKey)!;
-  if (Date.now() - cached.timestamp &lt; 24 * 60 * 60 * 1000) {{
-    return NextResponse.json({{ ...cached.data, cached: true }});
-  }}
+async function createPartnerBooking() {{
+  const payload = {{
+    originCode: "CDG",
+    destinationCode: "DLP",
+    pickupAddress: "CDG Terminal 2F Arrivals",
+    dropoffAddress: "Disneyland Sequoia Lodge Hotel",
+    pickupDateTime: "2026-11-25T14:30:00Z",
+    vehicleTier: "BUSINESS_VAN",
+    passengers: 5,
+    luggageCount: 5,
+    babySeats: 1,
+    boosterSeats: 0,
+    flightNumber: "AF1234",
+    customerName: "Alice Walker",
+    customerEmail: "alice@partnercompany.com",
+    customerPhone: "+33699887766",
+    notes: "Please bring 1 rear-facing infant seat",
+    partnerReference: "PARTNER-1029"
+  }};
+
+  const response = await fetch("https://francegotransfers.io/api/v1/partner/bookings", {{
+    method: "POST",
+    headers: {{
+      "Content-Type": "application/json",
+      "X-API-Key": "ffs_partner_live_secret_key_2026"
+    }},
+    body: JSON.stringify(payload)
+  }});
+
+  const result = await response.json();
+  console.log("Partner Booking Reference:", result.bookingRef);
 }}
+</pre>
+
+<h3>2. Status Polling (TypeScript / JavaScript GET)</h3>
+<pre>
+async function getPartnerBookingStatus(bookingRef: string) {{
+  const response = await fetch(
+    `https://francegotransfers.io/api/v1/partner/bookings/${{encodeURIComponent(bookingRef)}}`,
+    {{
+      method: "GET",
+      headers: {{
+        "X-API-Key": "ffs_partner_live_secret_key_2026"
+      }}
+    }}
+  );
+
+  const statusData = await response.json();
+  console.log("Current Reservation Status:", statusData.status);
+  return statusData;
+}}
+</pre>
+
+<h3>3. cURL Quick Test Command</h3>
+<pre>
+curl -X POST https://francegotransfers.io/api/v1/partner/bookings \\
+  -H "Content-Type: application/json" \\
+  -H "X-API-Key: ffs_partner_live_secret_key_2026" \\
+  -d '{{
+    "originCode": "CDG",
+    "destinationCode": "DLP",
+    "pickupAddress": "CDG Terminal 2E",
+    "dropoffAddress": "Disney Hotel New York",
+    "pickupDateTime": "2026-11-25T14:30:00Z",
+    "vehicleTier": "SEDAN",
+    "passengers": 2,
+    "luggageCount": 2,
+    "customerName": "Jean Dupont",
+    "customerEmail": "jean@example.com",
+    "customerPhone": "+33612345678",
+    "partnerReference": "TEST-001"
+  }}'
 </pre>
 
 <div class="page-break"></div>
@@ -1107,7 +1204,7 @@ const transporter = nodemailer.createTransport({{
 
 <h2>Email 2: 24/7 Operations / Owner Dispatch Alert</h2>
 <ul>
-    <li><strong>Subject Line:</strong> <code>🚨 NEW BOOKING: FGO-49UJ - Sarah Jenkins (€80)</code></li>
+    <li><strong>Subject Line:</strong> <code>[DISPATCH ALERT] NEW BOOKING: FGO-49UJ - Sarah Jenkins (€80)</code></li>
     <li><strong>Operations Data:</strong> Full customer contact info, flight radar code, consolidated add-on notes, and exact cash fare to collect.</li>
     <li><strong>WhatsApp Chauffeur Dispatch Button:</strong> Deep link pre-populated with full trip specs for instant driver assignment:</li>
 </ul>
@@ -1117,23 +1214,23 @@ https://wa.me/?text=FranceGo%20Alert!%20Ref:%20FGO-49UJ%0ACustomer:%20Sarah%20Je
 
 <h2>WhatsApp Chauffeur Dispatch Template (<code>src/lib/utils.ts</code>)</h2>
 <pre>
-🚕 *FRANCEGO - DISPATCH ORDER*
+*FRANCEGO - DISPATCH ORDER*
 ----------------------------------------
 *Ref:* FGO-49UJ
 *Date/Time:* 25 Nov 2026 at 14:30
 *Vehicle:* Economy Minivan (1-8 Pax)
 
-📍 *Pickup:* Terminal 2E, Charles de Gaulle Airport
-🏁 *Dropoff:* Disney's Newport Bay Club, Disneyland Paris
-✈️ *Flight/Train:* AF 1234 (Live Radar Tracked)
+*Pickup:* Terminal 2E, Charles de Gaulle Airport
+*Dropoff:* Disney's Newport Bay Club, Disneyland Paris
+*Flight/Train:* AF 1234 (Live Radar Tracked)
 
-👤 *Passenger:* Sarah Jenkins
-📞 *Phone:* +447911123456
-👥 *Pax:* 4 | 🧳 *Bags:* 4
-👶 *Child Seats:* 1 Baby, 1 Booster
+*Passenger:* Sarah Jenkins
+*Phone:* +447911123456
+*Pax:* 4 | *Bags:* 4
+*Child Seats:* 1 Baby, 1 Booster
 
-💶 *CASH FARE TO COLLECT:* €80
-📝 *Notes:* Terminal 2E arrivals.
+*CASH FARE TO COLLECT:* €80
+*Notes:* Terminal 2E arrivals.
 ----------------------------------------
 Please confirm driver assignment.
 </pre>
@@ -1374,7 +1471,7 @@ gunzip -c /var/backups/francego/francego_backup_20261121.sql.gz | psql -U france
 </table>
 
 <div style="margin-top: 50px; text-align: center; border-top: 1px solid #e2e8f0; padding-top: 20px; font-size: 9.5pt; color: #64748b;">
-    © 2026 FranceGo VIP Transfers &amp; Tours. All rights reserved. Confidential technical manual.
+    © 2026 FranceGo VIP Transfers &amp; Tours. All rights reserved. Platform system specification and technical manual.
 </div>
 
 </body>
@@ -1387,14 +1484,18 @@ gunzip -c /var/backups/francego/francego_backup_20261121.sql.gz | psql -U france
 if __name__ == "__main__":
     docs_pdf_path = os.path.join(DOCS_DIR, "FranceGo_Complete_Platform_Documentation.pdf")
     root_pdf_path = os.path.abspath("FranceGo_Complete_Platform_Documentation.pdf")
+    desktop_pdf_path = r"C:\Users\alok4\OneDrive\Desktop\FranceGo_Complete_Platform_Documentation.pdf"
 
     print("Generating Master Documentation PDF...")
     success = generate_pdf(html_content, docs_pdf_path)
 
     if success and os.path.exists(docs_pdf_path):
-        # Also copy to root for user convenience
+        # Also copy to root and Desktop for user convenience
         shutil.copyfile(docs_pdf_path, root_pdf_path)
         print(f"Copied Master PDF to Root: {root_pdf_path} ({os.path.getsize(root_pdf_path):,} bytes)")
+        if os.path.exists(os.path.dirname(desktop_pdf_path)):
+            shutil.copyfile(docs_pdf_path, desktop_pdf_path)
+            print(f"Copied Master PDF to Desktop: {desktop_pdf_path}")
         print("\nAll documentation PDFs generated successfully!")
     else:
         print("\nPDF generation encountered an error.")
