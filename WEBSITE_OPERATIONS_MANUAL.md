@@ -119,15 +119,39 @@ The passenger specifies:
 - **Passengers & Luggage**: Defaults to `1 passenger` and `1 luggage` item with numeric steppers.
 - **Child Safety Accessories**: Free checkboxes/steppers for Infant Seats (0–12 mo), Child Car Seats (1–4 yrs), and Booster Seats (4–10 yrs).
 
-### Step 2: Real-Time Dynamic Pricing Calculation
-As soon as the traveler selects an Origin and Destination:
-1. The client queries the live database routes (or falls back to standard tier baselines).
-2. The pricing algorithm computes exact fares for all **4 Vehicle Tiers**:
-   - **Berline Sedan**: 1–3 Passengers, 3 Bags (e.g., CDG to DLP: €70)
-   - **Economy Minivan**: 1–8 Passengers, 8 Bags (e.g., CDG to DLP: €90)
-   - **VIP Business Van**: 1–7 Passengers, 7 Bags (e.g., CDG to DLP: €120)
-   - **Executive Minibus**: 1–16 Passengers, 16 Bags (e.g., CDG to DLP: €180)
-3. For **Round-Trip** selections, return pricing is automatically calculated and displayed upfront.
+### Step 2: Real-Time Dynamic Pricing Calculation & Auto-Rate Engine
+
+The pricing engine operates on a strict multi-tier priority hierarchy to ensure accurate fares and guaranteed profit margins:
+
+#### Priority 1 — Fixed Route Fares & Smart Zone Matching
+- If the route matches any active fixed route configured in **Admin → Route Fares & SEO** (`/ffs-portal-sec-99x/routes`), that exact fixed price wins (e.g., CDG ↔ Paris €65 Sedan, CDG ↔ Disneyland €70 Sedan), regardless of Google traffic or exact street distance.
+- **Bi-Directional**: Automatically applies in both directions ($A \rightarrow B$ and $B \rightarrow A$).
+- **Smart Zone Matching**: Even if a customer inputs a custom hotel or street address via Google Maps (e.g., "Hôtel Le Meurice, 75001 Paris" → "CDG Terminal 2E"), `zoneResolver.ts` automatically maps it to the respective zone (`PAR` ↔ `CDG`) and locks in the configured fixed route fare.
+
+#### Priority 2 — Auto-Rate by Road Distance + Guaranteed Minimum Floor
+Used whenever a trip is not an active fixed route (e.g., Paris-to-Paris intra-muros, or suburban/regional journeys like Paris → Orléans / La Défense):
+1. **Google Routes Distance Calculation**: Queries Google Routes API (`/api/maps/distance`) to determine exact driving kilometers.
+2. **Formula**:
+   $$\text{Distance Fare} = \text{Base Booking Fee} + (\text{Distance km} \times \text{Rate per km})$$
+3. **Floor Protection (Minimum Value Rule)**:
+   If $\text{Distance Fare} < \text{Minimum Floor}$, the customer is charged the **Minimum Floor** instead:
+   - **Berline Sedan**: €60 Minimum Floor | €2.20 / km
+   - **Economy Minivan**: €80 Minimum Floor | €2.90 / km
+   - **VIP Business Van**: €110 Minimum Floor | €3.80 / km
+   - **Executive Minibus**: €160 Minimum Floor | €5.00 / km
+4. **Paris City Intra-Muros Rule (`PAR` $\rightarrow$ `PAR`)**:
+   Enforces a dedicated Paris city minimum (€65 for Sedan; $\times 1.25$ for Eco Van; $\times 1.65$ for Biz Van; $\times 2.3$ for Minibus) so short rides across Paris arrondissements never price too cheaply.
+
+#### Priority 3 — Hourly Chauffeur Sightseeing Tours
+When booked by duration, tours include unlimited stops within the scheduled timeframe:
+- **Sedan**: €65 / hour
+- **Economy Van**: €80 / hour
+- **VIP Business Van**: €110 / hour
+- **Executive Minibus**: €150 / hour
+
+#### Dynamic Add-Ons Engine
+- Additional services (Bottled Champagne €45, Extra Luggage Trailer €40, Flight Meet & Greet VIP Priority €20, etc.) are managed dynamically via `BOOKING_ADDONS` in `SystemSetting`.
+- Selected add-ons are server-verified upon checkout, doubled automatically for round-trips, and injected into the chauffeur dispatch voucher.
 
 ### Step 3: Passenger Details & Meet-and-Greet Instructions
 The traveler enters:

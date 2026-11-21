@@ -47,9 +47,12 @@ public/uploads/*
 !public/uploads/routes/.gitkeep
 !public/uploads/reviews/.gitkeep
 
-# Python cache
+# Python & Document Generators (offline utilities, excluded from git/server)
 __pycache__/
 *.pyc
+*.py
+*.pdf
+docs/
 
 
 
