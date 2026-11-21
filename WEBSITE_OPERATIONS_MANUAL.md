@@ -121,10 +121,10 @@ The passenger specifies:
 
 ### Step 2: Real-Time Dynamic Pricing Calculation & Auto-Rate Engine
 
-The pricing engine operates on a strict multi-tier priority hierarchy to ensure accurate fares and guaranteed profit margins:
+The pricing engine operates on a strict multi-tier priority hierarchy to ensure accurate fares, guaranteed profit margins, and zero calculation ambiguity:
 
 #### Priority 1 — Fixed Route Fares & Smart Zone Matching
-- If the route matches any active fixed route configured in **Admin → Route Fares & SEO** (`/ffs-portal-sec-99x/routes`), that exact fixed price wins (e.g., CDG ↔ Paris €65 Sedan, CDG ↔ Disneyland €70 Sedan), regardless of Google traffic or exact street distance.
+- If the route matches any active fixed route configured in **Admin → Route Fares & SEO** (`/ffs-portal-sec-99x/routes`), that exact fixed price locks in (e.g., CDG ↔ Paris €65 Sedan, CDG ↔ Disneyland €70 Sedan), regardless of Google traffic or exact street distance.
 - **Bi-Directional**: Automatically applies in both directions ($A \rightarrow B$ and $B \rightarrow A$).
 - **Smart Zone Matching**: Even if a customer inputs a custom hotel or street address via Google Maps (e.g., "Hôtel Le Meurice, 75001 Paris" → "CDG Terminal 2E"), `zoneResolver.ts` automatically maps it to the respective zone (`PAR` ↔ `CDG`) and locks in the configured fixed route fare.
 
@@ -140,7 +140,11 @@ Used whenever a trip is not an active fixed route (e.g., Paris-to-Paris intra-mu
    - **VIP Business Van**: €110 Minimum Floor | €3.80 / km
    - **Executive Minibus**: €160 Minimum Floor | €5.00 / km
 4. **Paris City Intra-Muros Rule (`PAR` $\rightarrow$ `PAR`)**:
-   Enforces a dedicated Paris city minimum (€65 for Sedan; $\times 1.25$ for Eco Van; $\times 1.65$ for Biz Van; $\times 2.3$ for Minibus) so short rides across Paris arrondissements never price too cheaply.
+   Enforces a dedicated Paris city minimum floor (`PARIS_INTRAMUROS_MIN_FARE`, default €65 for Sedan; $\times 1.25$ for Eco Van; $\times 1.65$ for Biz Van; $\times 2.30$ for Minibus) with dual-floor protection:
+   - **Integer Rounding**: All calculated prices are rounded to whole Euros via `Math.round()`.
+   - **Floor Guarantee**: `Final Fare = MAX(Vehicle Minimum Floor, Paris Intra-Muros Fare)`.
+   - **Effective Paris Defaults**: Sedan **€65**, Economy Van **€81**, Business Van **€110** (floor protected), Minibus **€160** (floor protected).
+   - **High Season Dynamic Scaling**: If an admin raises the Paris base to €75, the multipliers dynamically scale Sedan to **€75**, Economy Van to **€94**, Business Van to **€124**, and Minibus to **€173**.
 
 #### Priority 3 — Hourly Chauffeur Sightseeing Tours
 When booked by duration, tours include unlimited stops within the scheduled timeframe:
