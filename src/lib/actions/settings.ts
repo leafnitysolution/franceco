@@ -2,6 +2,11 @@
 
 import { getAdminSession } from '@/lib/auth';
 import { getAllSettings, saveSettings, getSetting } from '@/lib/settings';
+import {
+  extractGtmId,
+  extractGaMeasurementId,
+  extractClarityProjectId,
+} from '@/lib/analytics';
 import { revalidatePath } from 'next/cache';
 import nodemailer from 'nodemailer';
 
@@ -27,15 +32,74 @@ export async function adminSaveSettingsAction(formData: Record<string, string>) 
   }
 
   try {
-    await saveSettings(formData);
+    const normalizedPayload: Record<string, string> = { ...formData };
+
+    if (typeof formData.GTM_CONTAINER_ID === 'string') {
+      const rawGtm = formData.GTM_CONTAINER_ID.trim();
+      if (rawGtm) {
+        const cleanGtm = extractGtmId(rawGtm);
+        if (!cleanGtm) {
+          return {
+            success: false,
+            error: 'Invalid Google Tag Manager code. Please enter a valid Container ID (e.g. GTM-XXXXXXX) or paste the official GTM script.',
+          };
+        }
+        normalizedPayload.GTM_CONTAINER_ID = cleanGtm;
+      } else {
+        normalizedPayload.GTM_CONTAINER_ID = '';
+      }
+    }
+
+    if (typeof formData.GA_MEASUREMENT_ID === 'string') {
+      const rawGa = formData.GA_MEASUREMENT_ID.trim();
+      if (rawGa) {
+        const cleanGa = extractGaMeasurementId(rawGa);
+        if (!cleanGa) {
+          return {
+            success: false,
+            error: 'Invalid Google Analytics tag code. Please enter a valid Measurement ID (e.g. G-XXXXXXXXXX) or paste the official gtag.js script.',
+          };
+        }
+        normalizedPayload.GA_MEASUREMENT_ID = cleanGa;
+      } else {
+        normalizedPayload.GA_MEASUREMENT_ID = '';
+      }
+    }
+
+    if (typeof formData.CLARITY_PROJECT_ID === 'string') {
+      const rawClarity = formData.CLARITY_PROJECT_ID.trim();
+      if (rawClarity) {
+        const cleanClarity = extractClarityProjectId(rawClarity);
+        if (!cleanClarity) {
+          return {
+            success: false,
+            error: 'Invalid Microsoft Clarity code. Please enter a valid Project ID or paste the official Clarity tracking script.',
+          };
+        }
+        normalizedPayload.CLARITY_PROJECT_ID = cleanClarity;
+      } else {
+        normalizedPayload.CLARITY_PROJECT_ID = '';
+      }
+    }
+
+    await saveSettings(normalizedPayload);
 
     revalidatePath('/ffs-portal-sec-99x/settings');
     revalidatePath('/ffs-portal-sec-99x');
     revalidatePath('/api/reviews/external');
     revalidatePath('/our-rates');
+    revalidatePath('/', 'layout');
     revalidatePath('/');
 
-    return { success: true, message: 'All API keys and configurations successfully saved.' };
+    return {
+      success: true,
+      message: 'All API keys, SEO tags, and configurations successfully saved.',
+      normalizedAnalytics: {
+        GTM_CONTAINER_ID: normalizedPayload.GTM_CONTAINER_ID ?? '',
+        GA_MEASUREMENT_ID: normalizedPayload.GA_MEASUREMENT_ID ?? '',
+        CLARITY_PROJECT_ID: normalizedPayload.CLARITY_PROJECT_ID ?? '',
+      },
+    };
   } catch (err: any) {
     console.error('adminSaveSettingsAction error:', err);
     return { success: false, error: err?.message || 'Failed to update system settings' };

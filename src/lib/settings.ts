@@ -1,4 +1,5 @@
 import { db } from './db';
+import { FrontendAnalyticsConfig, sanitizeAnalyticsSettings } from './analytics';
 
 // Lightweight memory cache with 30s TTL to prevent redundant database hits on high-frequency calls
 const settingsCache = new Map<string, { value: string; timestamp: number }>();
@@ -136,6 +137,11 @@ export const DEFAULT_SETTINGS: Record<string, string> = {
   SMTP_USER: 'projet15df@outlook.fr',
   SMTP_PASS: '',
   ADMIN_DISPATCH_EMAIL: 'projet15df@outlook.fr',
+
+  // Frontend SEO & Analytics Tracking Tags (Public Site Only)
+  GTM_CONTAINER_ID: '',
+  GA_MEASUREMENT_ID: '',
+  CLARITY_PROJECT_ID: '',
 };
 
 /**
@@ -300,4 +306,22 @@ export async function getPricingSettings(): Promise<PricingEngineSettings> {
     baseBookingFee: Math.max(0, parseFloat(baseFee) || 0),
     parisIntramurosMinFare: Math.max(30, parseFloat(parisMin) || 65),
   };
+}
+
+/**
+ * Returns sanitized Google Tag Manager, Google Analytics, and Microsoft Clarity IDs
+ * for public-facing frontend pages only.
+ */
+export async function getAnalyticsSettings(): Promise<FrontendAnalyticsConfig> {
+  const [gtmRaw, gaRaw, clarityRaw] = await Promise.all([
+    getSetting('GTM_CONTAINER_ID', ''),
+    getSetting('GA_MEASUREMENT_ID', ''),
+    getSetting('CLARITY_PROJECT_ID', ''),
+  ]);
+
+  return sanitizeAnalyticsSettings({
+    GTM_CONTAINER_ID: gtmRaw,
+    GA_MEASUREMENT_ID: gaRaw,
+    CLARITY_PROJECT_ID: clarityRaw,
+  });
 }

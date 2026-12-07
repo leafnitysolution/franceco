@@ -15,6 +15,11 @@ import {
   DEFAULT_HERO_INTERVAL_SECONDS,
 } from '@/lib/heroSlidesShared';
 import {
+  extractGtmId,
+  extractGaMeasurementId,
+  extractClarityProjectId,
+} from '@/lib/analytics';
+import {
   Key,
   MapPin,
   Compass,
@@ -55,6 +60,7 @@ import {
   DollarSign,
   Coins,
   ShieldAlert,
+  BarChart3,
 } from 'lucide-react';
 
 interface AdminSettingsClientProps {
@@ -382,6 +388,25 @@ export function AdminSettingsClient({ initialSettings }: AdminSettingsClientProp
     setSaveSuccess(null);
     setSaveError(null);
 
+    // Auto-extract clean ID if a full tracking <script> snippet or URL is pasted
+    const looksLikeSnippet = value.includes('<') || value.includes('script') || value.includes('http') || value.includes('(');
+    if (key === 'GTM_CONTAINER_ID' && looksLikeSnippet) {
+      const detected = extractGtmId(value);
+      if (detected) {
+        setSettings((prev) => ({ ...prev, GTM_CONTAINER_ID: detected }));
+      }
+    } else if (key === 'GA_MEASUREMENT_ID' && looksLikeSnippet) {
+      const detected = extractGaMeasurementId(value);
+      if (detected) {
+        setSettings((prev) => ({ ...prev, GA_MEASUREMENT_ID: detected }));
+      }
+    } else if (key === 'CLARITY_PROJECT_ID' && looksLikeSnippet) {
+      const detected = extractClarityProjectId(value);
+      if (detected) {
+        setSettings((prev) => ({ ...prev, CLARITY_PROJECT_ID: detected }));
+      }
+    }
+
     // Auto-detect TripAdvisor Location ID from URL
     if (key === 'TRIPADVISOR_URL' && value) {
       const match = value.match(/-d(\d+)[-_.]/) || value.match(/[?&]locationId=(\d+)/) || value.match(/-d(\d+)$/);
@@ -414,7 +439,13 @@ export function AdminSettingsClient({ initialSettings }: AdminSettingsClientProp
       };
       const res = await adminSaveSettingsAction(payload);
       if (res.success) {
-        setSaveSuccess('All API credentials, add-ons & hero slideshow settings successfully updated!');
+        if (res.normalizedAnalytics) {
+          setSettings((prev) => ({
+            ...prev,
+            ...res.normalizedAnalytics,
+          }));
+        }
+        setSaveSuccess('All API credentials, SEO tags, add-ons & hero slideshow settings successfully updated!');
       } else {
         setSaveError(res.error || 'Failed to save settings.');
       }
@@ -1878,6 +1909,117 @@ export function AdminSettingsClient({ initialSettings }: AdminSettingsClientProp
               className="w-full px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-mono text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#C5A059]"
             />
           </div>
+        </div>
+      </div>
+
+      {/* ========================================================================= */}
+      {/* 7. SEO, ANALYTICS & HEATMAPS (PUBLIC FRONTEND ONLY)                       */}
+      {/* ========================================================================= */}
+      <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-sm space-y-6">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-600">
+              <BarChart3 className="w-5 h-5" />
+            </div>
+            <div>
+              <h2 className="text-lg font-black text-slate-900">SEO, Analytics &amp; Heatmaps (Frontend Only)</h2>
+              <p className="text-xs text-slate-500 font-medium">
+                Configure Google Tag Manager, Google Analytics (GA4), and Microsoft Clarity for public customer pages.
+              </p>
+            </div>
+          </div>
+
+          <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] font-bold self-start sm:self-auto">
+            <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+            <span>Admin Back-Office Excluded</span>
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          {/* Google Tag Manager */}
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between">
+              <label className="text-xs font-black text-slate-700">Google Tag Manager (GTM)</label>
+              {settings.GTM_CONTAINER_ID?.trim() ? (
+                extractGtmId(settings.GTM_CONTAINER_ID) ? (
+                  <span className="text-[10px] font-bold text-emerald-600">● Valid ID</span>
+                ) : (
+                  <span className="text-[10px] font-bold text-amber-600">● Check format</span>
+                )
+              ) : (
+                <span className="text-[10px] font-bold text-slate-400">Disabled</span>
+              )}
+            </div>
+            <input
+              type="text"
+              value={settings.GTM_CONTAINER_ID || ''}
+              onChange={(e) => handleInputChange('GTM_CONTAINER_ID', e.target.value)}
+              placeholder="GTM-XXXXXXX or paste GTM script"
+              className="w-full px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-mono text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#C5A059]"
+            />
+            <p className="text-[11px] text-slate-500">
+              Example: <code>GTM-ABC1234</code>. Leave blank to disable.
+            </p>
+          </div>
+
+          {/* Google Analytics (GA4) */}
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between">
+              <label className="text-xs font-black text-slate-700">Google Analytics Tag (GA4)</label>
+              {settings.GA_MEASUREMENT_ID?.trim() ? (
+                extractGaMeasurementId(settings.GA_MEASUREMENT_ID) ? (
+                  <span className="text-[10px] font-bold text-emerald-600">● Valid ID</span>
+                ) : (
+                  <span className="text-[10px] font-bold text-amber-600">● Check format</span>
+                )
+              ) : (
+                <span className="text-[10px] font-bold text-slate-400">Disabled</span>
+              )}
+            </div>
+            <input
+              type="text"
+              value={settings.GA_MEASUREMENT_ID || ''}
+              onChange={(e) => handleInputChange('GA_MEASUREMENT_ID', e.target.value)}
+              placeholder="G-XXXXXXXXXX or paste gtag script"
+              className="w-full px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-mono text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#C5A059]"
+            />
+            <p className="text-[11px] text-slate-500">
+              Example: <code>G-1A2B3C4D5E</code>. (Leave empty if GA4 is loaded via GTM.)
+            </p>
+          </div>
+
+          {/* Microsoft Clarity */}
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between">
+              <label className="text-xs font-black text-slate-700">Microsoft Clarity Code</label>
+              {settings.CLARITY_PROJECT_ID?.trim() ? (
+                extractClarityProjectId(settings.CLARITY_PROJECT_ID) ? (
+                  <span className="text-[10px] font-bold text-emerald-600">● Valid ID</span>
+                ) : (
+                  <span className="text-[10px] font-bold text-amber-600">● Check format</span>
+                )
+              ) : (
+                <span className="text-[10px] font-bold text-slate-400">Disabled</span>
+              )}
+            </div>
+            <input
+              type="text"
+              value={settings.CLARITY_PROJECT_ID || ''}
+              onChange={(e) => handleInputChange('CLARITY_PROJECT_ID', e.target.value)}
+              placeholder="Project ID or paste Clarity script"
+              className="w-full px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-mono text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#C5A059]"
+            />
+            <p className="text-[11px] text-slate-500">
+              Example: <code>p1abc2def3</code>. You can paste either the Project ID or full script.
+            </p>
+          </div>
+        </div>
+
+        <div className="p-3.5 rounded-2xl bg-emerald-50/70 border border-emerald-200 text-[11px] text-emerald-950 font-medium flex items-start gap-2.5">
+          <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+          <span>
+            <strong>Privacy &amp; Scope Protection:</strong> These tags are rendered <strong>only</strong> on the public customer website (Home, Booking, Transfers, Tours, Rates, Contact). They are never injected into the Admin Back-Office (<code>/ffs-portal-sec-99x</code>) or backend API routes, ensuring private reservations and customer details are never recorded.
+          </span>
         </div>
       </div>
 
