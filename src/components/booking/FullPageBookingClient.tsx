@@ -9,6 +9,7 @@ import { LocationItem, CategoryItem, VehicleTier } from '@/types';
 import { createBookingAction } from '@/lib/actions/bookings';
 import { CountryCodePhoneInput } from '@/components/UI/CountryCodePhoneInput';
 import { LocationDropdown } from './LocationDropdown';
+import { AddressDetailInput, needsSpecificAddressInput } from './AddressDetailInput';
 import { findZoneRoute } from '@/lib/zoneResolver';
 import {
   CheckCircle2,
@@ -750,6 +751,34 @@ export function FullPageBookingClient({ locations, categories, routes, addons }:
                     </h2>
                   </div>
 
+                  {/* Exact Pickup & Drop-off Addresses */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <AddressDetailInput
+                      type="PICKUP"
+                      location={store.origin}
+                      label="Exact Pickup Address (Hotel, Street, Station or Terminal)"
+                      placeholder={
+                        store.origin?.category === 'AIRPORT'
+                          ? 'Optional: Terminal (e.g. Terminal 2E)'
+                          : undefined
+                      }
+                      value={store.pickupAddress}
+                      onChange={store.setPickupAddress}
+                    />
+                    <AddressDetailInput
+                      type="DROPOFF"
+                      location={store.destination}
+                      label="Exact Drop-off Address (Hotel, Street, Station or Terminal)"
+                      placeholder={
+                        store.destination?.category === 'AIRPORT'
+                          ? 'Optional: Terminal (e.g. Terminal 2F)'
+                          : undefined
+                      }
+                      value={store.dropoffAddress}
+                      onChange={store.setDropoffAddress}
+                    />
+                  </div>
+
                   {/* Flight / Train Number */}
                   <div className="space-y-1.5">
                     <label className="text-xs font-bold text-slate-700 block">
@@ -1398,6 +1427,11 @@ export function FullPageBookingClient({ locations, categories, routes, addons }:
                     <span className="w-2.5 h-2.5 rounded-full bg-slate-900 shrink-0 mt-1" />
                     <span className={store.origin ? 'text-slate-900' : 'text-slate-400 font-semibold'}>
                       {store.origin?.name || 'Please select pickup location'}
+                      {store.pickupAddress && store.pickupAddress !== store.origin?.name && (
+                        <span className="block text-[11px] font-medium text-slate-500 mt-0.5">
+                          {store.pickupAddress}
+                        </span>
+                      )}
                     </span>
                   </div>
 
@@ -1405,6 +1439,11 @@ export function FullPageBookingClient({ locations, categories, routes, addons }:
                     <span className="w-2.5 h-2.5 rounded-full bg-amber-500 shrink-0 mt-1" />
                     <span className={store.destination ? 'text-slate-900' : 'text-slate-400 font-semibold'}>
                       {store.destination?.name || 'Please select drop-off destination'}
+                      {store.dropoffAddress && store.dropoffAddress !== store.destination?.name && (
+                        <span className="block text-[11px] font-medium text-slate-500 mt-0.5">
+                          {store.dropoffAddress}
+                        </span>
+                      )}
                     </span>
                   </div>
                 </div>
@@ -1673,6 +1712,17 @@ export function FullPageBookingClient({ locations, categories, routes, addons }:
                 </div>
               </div>
 
+              {needsSpecificAddressInput(store.origin) && (
+                <div className="pt-1">
+                  <AddressDetailInput
+                    type="PICKUP"
+                    location={store.origin}
+                    value={store.pickupAddress}
+                    onChange={store.setPickupAddress}
+                  />
+                </div>
+              )}
+
               {/* Swap Button */}
               <div className="flex justify-center -my-1">
                 <button
@@ -1726,6 +1776,17 @@ export function FullPageBookingClient({ locations, categories, routes, addons }:
                 </div>
               </div>
             </div>
+
+            {needsSpecificAddressInput(store.destination) && (
+              <div className="-mt-2">
+                <AddressDetailInput
+                  type="DROPOFF"
+                  location={store.destination}
+                  value={store.dropoffAddress}
+                  onChange={store.setDropoffAddress}
+                />
+              </div>
+            )}
 
             {/* Date & Time Selectors */}
             <div className="grid grid-cols-2 gap-3 pt-1 border-t border-slate-100">

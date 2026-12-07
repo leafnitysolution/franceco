@@ -122,8 +122,28 @@ export const useBookingStore = create<BookingStoreState>((set, get) => ({
   minibusPriceEur: 180,
 
   setServiceMode: (mode) => set({ serviceMode: mode }),
-  setOrigin: (loc) => set({ origin: loc }),
-  setDestination: (loc) => set({ destination: loc }),
+  setOrigin: (loc) => {
+    const prevId = get().origin?.id;
+    if (prevId !== loc?.id) {
+      set({
+        origin: loc,
+        pickupAddress: loc?.category === 'CUSTOM_ADDRESS' ? loc.name : '',
+      });
+    } else {
+      set({ origin: loc });
+    }
+  },
+  setDestination: (loc) => {
+    const prevId = get().destination?.id;
+    if (prevId !== loc?.id) {
+      set({
+        destination: loc,
+        dropoffAddress: loc?.category === 'CUSTOM_ADDRESS' ? loc.name : '',
+      });
+    } else {
+      set({ destination: loc });
+    }
+  },
   swapLocations: () => {
     const { origin, destination, pickupAddress, dropoffAddress } = get();
     set({

@@ -7,6 +7,7 @@ import { useBookingStore, ServiceMode } from '@/lib/store';
 import { LocationItem, CategoryItem } from '@/types';
 import { VehicleCard } from './VehicleCard';
 import { LocationDropdown } from './LocationDropdown';
+import { AddressDetailInput, needsSpecificAddressInput } from './AddressDetailInput';
 import { findZoneRoute } from '@/lib/zoneResolver';
 import { TripAdvisorLogo } from '@/components/UI/TrustBadges';
 import { useLanguage } from '@/lib/LanguageContext';
@@ -478,6 +479,18 @@ export function BookingWidget({
                     />
                   </div>
 
+                  {/* CONDITIONAL EXACT PICKUP ADDRESS BOX (City, Train Stations, Hotels, Attractions) */}
+                  {needsSpecificAddressInput(store.origin) && (
+                    <div className="animate-in fade-in duration-150">
+                      <AddressDetailInput
+                        type="PICKUP"
+                        location={store.origin}
+                        value={store.pickupAddress}
+                        onChange={store.setPickupAddress}
+                      />
+                    </div>
+                  )}
+
                   {/* SWAP BUTTON (Centered between From & To) */}
                   <div className="relative h-1 flex justify-center items-center z-10">
                     <button
@@ -534,6 +547,18 @@ export function BookingWidget({
                       onSelectLocation={(loc) => store.setDestination(loc)}
                     />
                   </div>
+
+                  {/* CONDITIONAL EXACT DROP-OFF ADDRESS BOX (City, Train Stations, Hotels, Attractions) */}
+                  {needsSpecificAddressInput(store.destination) && (
+                    <div className="animate-in fade-in duration-150">
+                      <AddressDetailInput
+                        type="DROPOFF"
+                        location={store.destination}
+                        value={store.dropoffAddress}
+                        onChange={store.setDropoffAddress}
+                      />
+                    </div>
+                  )}
 
                   {/* DYNAMIC ROAD DISTANCE & DURATION BADGE */}
                   {store.origin && store.destination && store.origin.id !== store.destination.id && (
