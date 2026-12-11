@@ -11,25 +11,30 @@ import { headers } from 'next/headers';
 import { getBookingAddons, calculateAddonsTotal } from '@/lib/addons';
 import { getPricingSettings } from '@/lib/settings';
 
-// Simple In-Memory Sliding Window Rate Limiter (5 bookings per hour per IP)
+// Simple In-Memory Sliding Window Rate Limiter (10 successful bookings per hour per IP)
 const rateLimitMap = new Map<string, number[]>();
 const RATE_LIMIT_WINDOW_MS = 60 * 60 * 1000; // 1 hour
-const MAX_BOOKINGS_PER_WINDOW = 5;
+const MAX_BOOKINGS_PER_WINDOW = 10;
 
 function isRateLimited(ip: string): boolean {
   const now = Date.now();
   const timestamps = rateLimitMap.get(ip) || [];
 
-  // Filter timestamps within the 1-hour window
+  // Filter timestamps within the 1-hour window (check-only; failed attempts are not penalized)
   const validTimestamps = timestamps.filter((t) => now - t < RATE_LIMIT_WINDOW_MS);
-
-  if (validTimestamps.length >= MAX_BOOKINGS_PER_WINDOW) {
-    return true;
+  if (validTimestamps.length !== timestamps.length) {
+    rateLimitMap.set(ip, validTimestamps);
   }
 
+  return validTimestamps.length >= MAX_BOOKINGS_PER_WINDOW;
+}
+
+function recordBookingAttempt(ip: string): void {
+  const now = Date.now();
+  const timestamps = rateLimitMap.get(ip) || [];
+  const validTimestamps = timestamps.filter((t) => now - t < RATE_LIMIT_WINDOW_MS);
   validTimestamps.push(now);
   rateLimitMap.set(ip, validTimestamps);
-  return false;
 }
 
 export async function createBookingAction(formData: BookingFormValues) {
@@ -50,8 +55,9 @@ export async function createBookingAction(formData: BookingFormValues) {
     // 2. IP Rate Limiting Check
     const headersList = await headers();
     const clientIp =
+      headersList.get('cf-connecting-ip')?.trim() ||
       headersList.get('x-forwarded-for')?.split(',')[0]?.trim() ||
-      headersList.get('x-real-ip') ||
+      headersList.get('x-real-ip')?.trim() ||
       '127.0.0.1';
 
     if (isRateLimited(clientIp)) {
@@ -61,8 +67,16 @@ export async function createBookingAction(formData: BookingFormValues) {
       };
     }
 
-    // 3. Strict Input Schema Validation
-    const validated = bookingFormSchema.parse(formData);
+    // 3. Strict Input Schema Validation (return exact field error instead of generic crash)
+    const parsed = bookingFormSchema.safeParse(formData);
+    if (!parsed.success) {
+      const firstIssue = parsed.error.issues[0];
+      return {
+        success: false,
+        error: firstIssue?.message || 'Unable to complete booking. Please verify your details and try again.',
+      };
+    }
+    const validated = parsed.data;
 
     // 4. Pickup Date Time Bounds Check
     const pickupDateTime = new Date(`${validated.pickupDate}T${validated.pickupTime}:00`);
@@ -93,13 +107,33 @@ export async function createBookingAction(formData: BookingFormValues) {
     // 5. SERVER-SIDE PRICE RECALCULATION (Eliminate Client Price Tampering Risk)
     let calculatedOneWayFare = 70; // Fallback standard fare
 
+    // Verify originId / destinationId exist in Location table (Google Place IDs or custom addresses use null FK)
+    let validOriginId: string | null = null;
+    let validDestinationId: string | null = null;
+    const candidateLocationIds = [validated.originId, validated.destinationId].filter(
+      (id): id is string => Boolean(id && id.trim().length > 0)
+    );
+    if (candidateLocationIds.length > 0) {
+      const existingLocations = await db.location.findMany({
+        where: { id: { in: candidateLocationIds } },
+        select: { id: true },
+      });
+      const validLocationIds = new Set(existingLocations.map((l) => l.id));
+      if (validated.originId && validLocationIds.has(validated.originId)) {
+        validOriginId = validated.originId;
+      }
+      if (validated.destinationId && validLocationIds.has(validated.destinationId)) {
+        validDestinationId = validated.destinationId;
+      }
+    }
+
     let dbRoute = null;
-    if (validated.originId && validated.destinationId) {
+    if (validOriginId && validDestinationId) {
       dbRoute = await db.route.findFirst({
         where: {
           OR: [
-            { originId: validated.originId, destinationId: validated.destinationId },
-            { originId: validated.destinationId, destinationId: validated.originId },
+            { originId: validOriginId, destinationId: validDestinationId },
+            { originId: validDestinationId, destinationId: validOriginId },
           ],
           isActive: true,
         },
@@ -186,8 +220,8 @@ export async function createBookingAction(formData: BookingFormValues) {
         data: {
           bookingRef,
           status: 'PENDING',
-          originId: validated.originId || null,
-          destinationId: validated.destinationId || null,
+          originId: validOriginId,
+          destinationId: validDestinationId,
           pickupAddress: validated.pickupAddress,
           dropoffAddress: validated.dropoffAddress,
           pickupDateTime,
@@ -212,6 +246,9 @@ export async function createBookingAction(formData: BookingFormValues) {
       });
     });
 
+    // Record successful booking against IP rate limiter (failed attempts are never penalized)
+    recordBookingAttempt(clientIp);
+
     // 7. Send Dual Email Notifications safely
     try {
       await sendBookingConfirmationEmails({
@@ -219,8 +256,8 @@ export async function createBookingAction(formData: BookingFormValues) {
         customerName: booking.customerName,
         customerEmail: booking.customerEmail,
         customerPhone: booking.customerPhone,
-        originName: booking.origin?.name || 'Airport / Hub',
-        destinationName: booking.destination?.name || 'Disneyland / Hotel',
+        originName: booking.origin?.name || booking.pickupAddress || 'Airport / Hub',
+        destinationName: booking.destination?.name || booking.dropoffAddress || 'Hotel / Destination',
         pickupAddress: booking.pickupAddress,
         dropoffAddress: booking.dropoffAddress,
         pickupDate: validated.pickupDate,

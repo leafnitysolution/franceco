@@ -62,7 +62,7 @@ export const bookingFormSchema = z
       .trim()
       .min(6, 'Phone number with country code required')
       .max(30)
-      .regex(/^[\d\s+\-()]+$/, 'Invalid phone number format'),
+      .regex(/^[\d\s+\-().]+$/, 'Invalid phone number format'),
     notes: z.string().trim().max(1000).optional(),
     totalFareEur: z.number().optional(), // We ignore this and recalculate on the server!
     website_url: z.string().optional(), // Honeypot field for bot protection!

@@ -287,7 +287,7 @@ export function FullPageBookingClient({ locations, categories, routes, addons }:
         name: fullName,
         email: store.customerEmail,
         phone: store.customerPhone,
-        notes: pickupSignText ? `[Pickup Sign: ${pickupSignText}] ${store.notes}` : store.notes,
+        notes: store.notes,
       });
 
       const res = await createBookingAction({
@@ -312,6 +312,7 @@ export function FullPageBookingClient({ locations, categories, routes, addons }:
         customerEmail: store.customerEmail,
         customerPhone: store.customerPhone,
         notes: pickupSignText ? `Pickup Sign Name: ${pickupSignText}. ${store.notes}` : store.notes,
+        totalFareEur: vehicleFare,
       });
 
       if (res.success && res.booking) {
