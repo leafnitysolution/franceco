@@ -78,7 +78,38 @@ function resolveSafePhoto(
   return fallback;
 }
 
+const REVIEWS_CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes
+let cachedExternalReviewsPayload: { data: any; timestamp: number } | null = null;
+let inFlightReviewsPromise: Promise<any> | null = null;
+
 export async function GET() {
+  if (
+    cachedExternalReviewsPayload &&
+    Date.now() - cachedExternalReviewsPayload.timestamp < REVIEWS_CACHE_TTL_MS
+  ) {
+    return NextResponse.json(cachedExternalReviewsPayload.data, {
+      headers: {
+        'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=600',
+      },
+    });
+  }
+
+  if (!inFlightReviewsPromise) {
+    inFlightReviewsPromise = fetchAndNormalizeReviews().finally(() => {
+      inFlightReviewsPromise = null;
+    });
+  }
+
+  const payload = await inFlightReviewsPromise;
+  cachedExternalReviewsPayload = { data: payload, timestamp: Date.now() };
+  return NextResponse.json(payload, {
+    headers: {
+      'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=600',
+    },
+  });
+}
+
+async function fetchAndNormalizeReviews() {
   const tripAdvisorApiKey = (await getSetting('TRIPADVISOR_API_KEY')) || process.env.TRIPADVISOR_API_KEY;
   const tripAdvisorLocationId = (await getSetting('TRIPADVISOR_LOCATION_ID')) || process.env.TRIPADVISOR_LOCATION_ID;
   const tripAdvisorUrl = (await getSetting('TRIPADVISOR_URL')) || process.env.TRIPADVISOR_URL || 'https://www.tripadvisor.com';
@@ -313,7 +344,7 @@ export async function GET() {
     finalReviews = liveReviewsList;
   }
 
-  return NextResponse.json({
+  return {
     success: true,
     ratingScore: liveRatingScore || 4.9,
     totalReviews: liveTotalReviews || (380 + finalReviews.length),
@@ -321,5 +352,5 @@ export async function GET() {
     tripAdvisorUrl: liveWebUrl,
     googleReviewsUrl: liveGoogleUrl,
     reviews: finalReviews,
-  });
+  };
 }

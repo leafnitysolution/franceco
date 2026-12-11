@@ -5,7 +5,7 @@ import { FrontendAnalytics } from '@/components/UI/FrontendAnalytics';
 import { getPublicRoutes } from '@/lib/publicData';
 import { getAnalyticsSettings } from '@/lib/settings';
 
-export const revalidate = 0; // Revalidate dynamically on every request
+export const revalidate = 60; // Cache public layout for 60s (invalidated immediately on admin save)
 
 export default async function PublicLayout({
   children,
