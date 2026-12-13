@@ -8,6 +8,7 @@ import {
   adminDeleteReviewAction,
   adminCreateReviewAction,
   adminUpdateReviewAction,
+  adminUpdateExternalReviewPhotoAction,
 } from '@/lib/actions/reviews';
 import {
   Star,
@@ -78,6 +79,13 @@ export function AdminReviewsClient({ initialReviews }: AdminReviewsClientProps) 
   const [externalData, setExternalData] = useState<any>(null);
   const [loadingExternal, setLoadingExternal] = useState(false);
 
+  // Synced external review photo modal state (Google / TripAdvisor / Live Sync)
+  const [editingExternalReview, setEditingExternalReview] = useState<any | null>(null);
+  const [externalPhotoUrl, setExternalPhotoUrl] = useState<string>('');
+  const [isUploadingExternalPhoto, setIsUploadingExternalPhoto] = useState(false);
+  const [isSavingExternalPhoto, setIsSavingExternalPhoto] = useState(false);
+  const [externalPhotoError, setExternalPhotoError] = useState('');
+
   const fetchExternal = async () => {
     setLoadingExternal(true);
     try {
@@ -110,6 +118,7 @@ export function AdminReviewsClient({ initialReviews }: AdminReviewsClientProps) 
     setLoadingId(id);
     startTransition(async () => {
       await adminPublishReviewAction(id);
+      fetchExternal();
       setReviews((prev) =>
         prev.map((r) => (r.id === id ? { ...r, isPublished: true } : r))
       );
@@ -121,6 +130,7 @@ export function AdminReviewsClient({ initialReviews }: AdminReviewsClientProps) 
     setLoadingId(id);
     startTransition(async () => {
       await adminUnpublishReviewAction(id);
+      fetchExternal();
       setReviews((prev) =>
         prev.map((r) => (r.id === id ? { ...r, isPublished: false } : r))
       );
@@ -133,6 +143,7 @@ export function AdminReviewsClient({ initialReviews }: AdminReviewsClientProps) 
     setConfirmDelete(null);
     startTransition(async () => {
       await adminDeleteReviewAction(id);
+      fetchExternal();
       setReviews((prev) => prev.filter((r) => r.id !== id));
       setLoadingId(null);
     });
@@ -143,34 +154,95 @@ export function AdminReviewsClient({ initialReviews }: AdminReviewsClientProps) 
     const file = e.target.files?.[0];
     if (!file) return;
 
-    if (!file.type.startsWith('image/')) {
-      setModalError('Please upload an image file (JPG, PNG, WebP).');
-      return;
-    }
-
     setIsUploadingPhoto(true);
     setModalError('');
 
     try {
-      const formData = new FormData();
-      formData.append('file', file);
-      formData.append('folder', 'reviews');
-
-      const res = await fetch('/api/admin/upload-image', {
-        method: 'POST',
-        body: formData,
-      });
-
-      const data = await res.json();
-      if (!res.ok || !data.success) {
-        throw new Error(data.error || 'Failed to upload photo.');
-      }
-
-      setPhotoUrl(data.url);
+      const uploadedUrl = await uploadReviewImageFile(file);
+      setPhotoUrl(uploadedUrl);
     } catch (err: any) {
-      setModalError(err.message || 'Image upload failed.');
+      setModalError(err?.message || 'Image upload failed.');
     } finally {
       setIsUploadingPhoto(false);
+    }
+  };
+
+  // Shared upload helper for review photos
+  const uploadReviewImageFile = async (file: File): Promise<string> => {
+    if (!file.type.startsWith('image/')) {
+      throw new Error('Please upload an image file (JPG, PNG, WebP).');
+    }
+
+    const formData = new FormData();
+    formData.append('file', file);
+    formData.append('folder', 'reviews');
+
+    const res = await fetch('/api/admin/upload-image', {
+      method: 'POST',
+      body: formData,
+    });
+
+    const data = await res.json();
+    if (!res.ok || !data.success || !data.url) {
+      throw new Error(data.error || 'Failed to upload photo.');
+    }
+
+    return data.url;
+  };
+
+  const openExternalPhotoModal = (syncedReview: any) => {
+    setEditingExternalReview(syncedReview);
+    setExternalPhotoUrl(syncedReview.imageUrl || '');
+    setExternalPhotoError('');
+  };
+
+  const handleExternalPhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setIsUploadingExternalPhoto(true);
+    setExternalPhotoError('');
+
+    try {
+      const uploadedUrl = await uploadReviewImageFile(file);
+      setExternalPhotoUrl(uploadedUrl);
+    } catch (err: any) {
+      setExternalPhotoError(err?.message || 'Image upload failed.');
+    } finally {
+      setIsUploadingExternalPhoto(false);
+    }
+  };
+
+  const handleSaveExternalPhoto = async () => {
+    if (!editingExternalReview) return;
+    setIsSavingExternalPhoto(true);
+    setExternalPhotoError('');
+
+    try {
+      const cleanUrl = externalPhotoUrl.trim() || null;
+      const res = await adminUpdateExternalReviewPhotoAction({
+        reviewId: editingExternalReview.id,
+        overrideKey: editingExternalReview.overrideKey || '',
+        imageUrl: cleanUrl,
+      });
+
+      if (!res.success) {
+        setExternalPhotoError(res.error || 'Failed to save synced review photo.');
+        return;
+      }
+
+      if (res.updatedDbReview) {
+        setReviews((prev) =>
+          prev.map((r) => (r.id === res.updatedDbReview.id ? (res.updatedDbReview as any) : r))
+        );
+      }
+
+      setEditingExternalReview(null);
+      await fetchExternal();
+    } catch (err: any) {
+      setExternalPhotoError(err?.message || 'Failed to save photo.');
+    } finally {
+      setIsSavingExternalPhoto(false);
     }
   };
 
@@ -239,6 +311,7 @@ export function AdminReviewsClient({ initialReviews }: AdminReviewsClientProps) 
           prev.map((r) => (r.id === editingReview.id ? (res.review as any) : r))
         );
         setIsModalOpen(false);
+        fetchExternal();
       } else {
         setModalError(res.error || 'Failed to update review.');
       }
@@ -259,6 +332,7 @@ export function AdminReviewsClient({ initialReviews }: AdminReviewsClientProps) 
       if (res.success && res.review) {
         setReviews((prev) => [res.review as any, ...prev]);
         setIsModalOpen(false);
+        fetchExternal();
       } else {
         setModalError(res.error || 'Failed to create review.');
       }
@@ -430,9 +504,19 @@ export function AdminReviewsClient({ initialReviews }: AdminReviewsClientProps) 
                       </p>
                     </div>
 
-                    <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-xs">
-                      <div className="font-black text-slate-900">{r.name}</div>
-                      <div className="text-slate-400 text-[10px]">{r.date}</div>
+                    <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-2 text-xs">
+                      <div className="min-w-0">
+                        <div className="font-black text-slate-900 truncate">{r.name}</div>
+                        <div className="text-slate-400 text-[10px]">{r.date}</div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => openExternalPhotoModal(r)}
+                        className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#F7F2E7] hover:bg-[#EFE5D3] text-gold-900 border border-[#E5D7BC] font-bold text-[11px] transition-all cursor-pointer"
+                      >
+                        <Camera className="w-3.5 h-3.5 text-gold-700" />
+                        <span>Change Photo</span>
+                      </button>
                     </div>
                   </div>
                 ))}
@@ -773,7 +857,7 @@ export function AdminReviewsClient({ initialReviews }: AdminReviewsClientProps) 
                         sizes="(max-width: 768px) 100vw, 400px"
                         fill
                         className="object-cover"
-                        unoptimized={photoUrl.startsWith('http')}
+                        unoptimized={photoUrl.startsWith('/uploads/') || photoUrl.startsWith('http')}
                       />
                       <button
                         type="button"
@@ -867,6 +951,138 @@ export function AdminReviewsClient({ initialReviews }: AdminReviewsClientProps) 
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* CHANGE SYNCED REVIEW PHOTO MODAL (Google / TripAdvisor / Live Sync) */}
+      {editingExternalReview && (
+        <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white border border-slate-200 rounded-3xl p-6 sm:p-8 max-w-lg w-full shadow-2xl relative max-h-[92vh] overflow-y-auto space-y-5">
+            <button
+              type="button"
+              aria-label="Close photo modal"
+              onClick={() => setEditingExternalReview(null)}
+              className="absolute top-4 right-4 p-2 rounded-xl bg-slate-100 text-slate-500 hover:text-slate-900 border border-slate-200 cursor-pointer"
+            >
+              <X className="w-5 h-5" />
+            </button>
+
+            <div className="space-y-1 pr-8">
+              <div className="inline-flex items-center gap-1.5 text-xs font-black text-gold-700 bg-gold-50 px-3 py-1 rounded-full border border-gold-200">
+                <Camera className="w-3.5 h-3.5 text-gold-600" />
+                <span>{editingExternalReview.source || 'Synced'} Review Photo</span>
+              </div>
+              <h3 className="text-xl font-black text-slate-900">
+                Change Photo for {editingExternalReview.name}
+              </h3>
+              <p className="text-xs text-slate-500">
+                Upload a custom customer photo or choose a curated travel photo. Changes update the live site immediately.
+              </p>
+            </div>
+
+            {externalPhotoError && (
+              <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-red-700 text-xs font-bold">
+                {externalPhotoError}
+              </div>
+            )}
+
+            {externalPhotoUrl ? (
+              <div className="relative rounded-2xl overflow-hidden border border-slate-200 h-44 bg-slate-900">
+                <Image
+                  src={externalPhotoUrl}
+                  alt={editingExternalReview.name}
+                  sizes="(max-width: 768px) 100vw, 440px"
+                  fill
+                  className="object-cover"
+                  unoptimized
+                />
+                <button
+                  type="button"
+                  onClick={() => setExternalPhotoUrl('')}
+                  className="absolute top-2.5 right-2.5 px-2.5 py-1 bg-red-600 text-white text-[10px] font-bold rounded-lg shadow-md hover:bg-red-700 cursor-pointer"
+                >
+                  Reset / Remove
+                </button>
+              </div>
+            ) : (
+              <div className="h-32 rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50 flex flex-col items-center justify-center text-slate-400 gap-1">
+                <ImageIcon className="w-6 h-6 text-slate-300" />
+                <span className="text-xs font-bold text-slate-500">Default stock fallback will be used</span>
+              </div>
+            )}
+
+            <label className="border-2 border-dashed border-slate-300 hover:border-gold-500 rounded-2xl p-4 flex flex-col items-center justify-center cursor-pointer transition-all bg-slate-50/70">
+              {isUploadingExternalPhoto ? (
+                <div className="flex items-center gap-2 text-xs font-bold text-gold-600">
+                  <Loader2 className="w-5 h-5 animate-spin" />
+                  <span>Uploading photo...</span>
+                </div>
+              ) : (
+                <>
+                  <Upload className="w-5 h-5 text-slate-500 mb-1" />
+                  <span className="text-xs font-bold text-slate-700">
+                    Click to upload custom photo from computer or phone
+                  </span>
+                  <span className="text-[10px] text-slate-400">JPG, PNG, WebP up to 10MB</span>
+                </>
+              )}
+              <input
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                onChange={handleExternalPhotoUpload}
+                disabled={isUploadingExternalPhoto || isSavingExternalPhoto}
+                className="hidden"
+              />
+            </label>
+
+            <div>
+              <div className="text-[11px] font-bold text-slate-600 mb-1.5">
+                Or pick from authentic travel moments:
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {PRESET_CUSTOMER_PHOTOS.map((preset) => (
+                  <button
+                    key={preset.url}
+                    type="button"
+                    onClick={() => setExternalPhotoUrl(preset.url)}
+                    className={`text-[10px] px-2.5 py-1 rounded-lg border font-bold transition-all cursor-pointer ${
+                      externalPhotoUrl === preset.url
+                        ? 'bg-gold-100 border-gold-400 text-gold-800'
+                        : 'bg-white border-slate-200 text-slate-600 hover:border-gold-300'
+                    }`}
+                  >
+                    {preset.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="pt-2 flex items-center justify-end gap-3 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={() => setEditingExternalReview(null)}
+                disabled={isSavingExternalPhoto}
+                className="px-4 py-2.5 rounded-xl border border-slate-300 text-slate-700 text-xs font-bold hover:bg-slate-50 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleSaveExternalPhoto}
+                disabled={isUploadingExternalPhoto || isSavingExternalPhoto}
+                className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-[#D4AF37] via-[#C5A059] to-[#B08B43] hover:brightness-105 text-white text-xs font-black shadow-md cursor-pointer disabled:opacity-60 flex items-center gap-2"
+              >
+                {isSavingExternalPhoto ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <span>Saving...</span>
+                  </>
+                ) : (
+                  <span>Save Photo</span>
+                )}
+              </button>
+            </div>
           </div>
         </div>
       )}

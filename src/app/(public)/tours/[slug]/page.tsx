@@ -104,6 +104,7 @@ export default async function TourDetailPage({ params }: TourPageProps) {
             fill
             priority
             sizes="100vw"
+            unoptimized={tour.heroImage.startsWith('/uploads/') || tour.heroImage.startsWith('http')}
             className="object-cover object-center"
           />
         </div>

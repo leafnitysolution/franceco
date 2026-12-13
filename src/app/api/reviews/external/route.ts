@@ -2,11 +2,20 @@ import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { ensureLocationsSeeded } from '@/lib/seedHelper';
 import { getSetting, ensureSettingsTable } from '@/lib/settings';
+import {
+  EXTERNAL_REVIEWS_CACHE_TTL_MS,
+  getCachedExternalReviewsPayload,
+  setCachedExternalReviewsPayload,
+  getInFlightReviewsPromise,
+  setInFlightReviewsPromise,
+  buildExternalReviewOverrideKey,
+} from '@/lib/externalReviewsCache';
 import fs from 'fs';
 import path from 'path';
 
 export interface NormalizedReview {
   id: string | number;
+  overrideKey?: string;
   name: string;
   originCountry: string;
   route: string;
@@ -67,7 +76,8 @@ function resolveSafePhoto(
     try {
       const relPath = trimmed.replace(/^\//, '');
       const fullPath = path.join(process.cwd(), 'public', relPath);
-      if (fs.existsSync(fullPath)) {
+      const standalonePath = path.join(process.cwd(), '.next', 'standalone', 'public', relPath);
+      if (fs.existsSync(fullPath) || fs.existsSync(standalonePath)) {
         return trimmed;
       }
     } catch {
@@ -78,33 +88,32 @@ function resolveSafePhoto(
   return fallback;
 }
 
-const REVIEWS_CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes
-let cachedExternalReviewsPayload: { data: any; timestamp: number } | null = null;
-let inFlightReviewsPromise: Promise<any> | null = null;
-
 export async function GET() {
+  const cached = getCachedExternalReviewsPayload();
   if (
-    cachedExternalReviewsPayload &&
-    Date.now() - cachedExternalReviewsPayload.timestamp < REVIEWS_CACHE_TTL_MS
+    cached &&
+    Date.now() - cached.timestamp < EXTERNAL_REVIEWS_CACHE_TTL_MS
   ) {
-    return NextResponse.json(cachedExternalReviewsPayload.data, {
+    return NextResponse.json(cached.data, {
       headers: {
-        'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=600',
+        'Cache-Control': 'no-cache, no-store, must-revalidate',
       },
     });
   }
 
-  if (!inFlightReviewsPromise) {
-    inFlightReviewsPromise = fetchAndNormalizeReviews().finally(() => {
-      inFlightReviewsPromise = null;
+  let inFlight = getInFlightReviewsPromise();
+  if (!inFlight) {
+    inFlight = fetchAndNormalizeReviews().finally(() => {
+      setInFlightReviewsPromise(null);
     });
+    setInFlightReviewsPromise(inFlight);
   }
 
-  const payload = await inFlightReviewsPromise;
-  cachedExternalReviewsPayload = { data: payload, timestamp: Date.now() };
+  const payload = await inFlight;
+  setCachedExternalReviewsPayload(payload);
   return NextResponse.json(payload, {
     headers: {
-      'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=600',
+      'Cache-Control': 'no-cache, no-store, must-revalidate',
     },
   });
 }
@@ -226,9 +235,14 @@ async function fetchAndNormalizeReviews() {
             newData.reviews.forEach((nRev: any, idx: number) => {
               const text = nRev.text?.text || nRev.originalText?.text;
               if (text) {
+                const authorName = nRev.authorAttribution?.displayName || 'Google Guest';
+                const cleanSlug = authorName
+                  .toLowerCase()
+                  .replace(/[^a-z0-9]+/g, '-')
+                  .replace(/^-|-$/g, '') || `guest-${idx}`;
                 liveReviewsList.push({
-                  id: `google-v1-${idx}-${Date.now()}`,
-                  name: nRev.authorAttribution?.displayName || 'Google Guest',
+                  id: `google-v1-${idx}-${cleanSlug}`,
+                  name: authorName,
                   originCountry: 'Google Verified Review ★',
                   route: 'Private Chauffeur Transfer',
                   rating: Number(nRev.rating) || 5,
@@ -333,7 +347,21 @@ async function fetchAndNormalizeReviews() {
     source: r.source || 'TripAdvisor',
   }));
 
-  // Combine: prioritize reviews with custom photos, followed by live reviews
+  // Load persistent admin photo overrides for live Google / TripAdvisor synced reviews
+  let photoOverrides: Record<string, string> = {};
+  try {
+    const rawOverrides = await getSetting('EXTERNAL_REVIEW_PHOTOS', '{}');
+    if (rawOverrides && rawOverrides.trim().startsWith('{')) {
+      const parsed = JSON.parse(rawOverrides);
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        photoOverrides = parsed;
+      }
+    }
+  } catch (err) {
+    console.warn('Could not parse EXTERNAL_REVIEW_PHOTOS setting:', err);
+  }
+
+  // Combine: prioritize database reviews, followed by live external reviews, applying saved photo overrides
   let finalReviews: NormalizedReview[] = [];
   if (normalizedDbReviews.length > 0) {
     // If admin has published database reviews, blend with live reviews
@@ -343,6 +371,18 @@ async function fetchAndNormalizeReviews() {
   } else {
     finalReviews = liveReviewsList;
   }
+
+  finalReviews = finalReviews.map((rev, idx) => {
+    const overrideKey = buildExternalReviewOverrideKey(rev.source, rev.name);
+    const customPhoto = photoOverrides[overrideKey] || photoOverrides[String(rev.id)];
+    return {
+      ...rev,
+      overrideKey,
+      imageUrl: customPhoto
+        ? resolveSafePhoto(customPhoto, idx, DEFAULT_CUSTOMER_PHOTOS)
+        : resolveSafePhoto(rev.imageUrl, idx, DEFAULT_CUSTOMER_PHOTOS),
+    };
+  });
 
   return {
     success: true,

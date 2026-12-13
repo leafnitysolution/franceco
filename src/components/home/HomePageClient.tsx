@@ -95,7 +95,7 @@ function RouteCardImage({
       fill
       sizes="(max-width: 640px) 100px, 120px"
       className="object-cover group-hover:scale-105 transition-transform duration-500"
-      unoptimized={currentSrc.startsWith('http')}
+      unoptimized={currentSrc.startsWith('/uploads/') || currentSrc.startsWith('http')}
       onError={() => {
         if (currentSrc !== fallbackSrc) {
           setCurrentSrc(fallbackSrc);

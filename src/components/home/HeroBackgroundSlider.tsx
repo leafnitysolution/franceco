@@ -95,6 +95,7 @@ export function HeroBackgroundSlider({ slides, intervalSeconds }: HeroBackground
               priority={isPriority}
               sizes="100vw"
               quality={85}
+              unoptimized={slide.src.startsWith('/uploads/') || slide.src.startsWith('http')}
               className={`object-cover object-center transition-transform duration-[7000ms] ease-out ${
                 isActive ? 'scale-105' : 'scale-100'
               }`}

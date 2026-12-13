@@ -372,7 +372,25 @@ export function AdminSettingsClient({ initialSettings }: AdminSettingsClientProp
 
       const data = await res.json();
       if (res.ok && data.url) {
-        updateSlide(index, { src: data.url });
+        const updatedSlides = heroSlides.map((slide, i) =>
+          i === index ? { ...slide, src: data.url } : slide
+        );
+        const serializedSlides = JSON.stringify(updatedSlides);
+        setHeroSlides(updatedSlides);
+        setSettings((prev) => ({
+          ...prev,
+          HOMEPAGE_HERO_SLIDES: serializedSlides,
+        }));
+
+        // Persist immediately so uploaded hero photos are never lost on page reload
+        const saveRes = await adminSaveSettingsAction({
+          HOMEPAGE_HERO_SLIDES: serializedSlides,
+        });
+        if (saveRes.success) {
+          setSaveSuccess(`Slide #${index + 1} photo uploaded and saved!`);
+        } else {
+          setSlideUploadError(saveRes.error || 'Photo uploaded, please click "Save All Settings" to keep it.');
+        }
       } else {
         setSlideUploadError(data.error || 'Failed to upload hero image.');
       }

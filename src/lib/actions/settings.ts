@@ -2,6 +2,7 @@
 
 import { getAdminSession } from '@/lib/auth';
 import { getAllSettings, saveSettings, getSetting } from '@/lib/settings';
+import { invalidateExternalReviewsCache } from '@/lib/externalReviewsCache';
 import {
   extractGtmId,
   extractGaMeasurementId,
@@ -83,6 +84,7 @@ export async function adminSaveSettingsAction(formData: Record<string, string>) 
     }
 
     await saveSettings(normalizedPayload);
+    invalidateExternalReviewsCache();
 
     revalidatePath('/ffs-portal-sec-99x/settings');
     revalidatePath('/ffs-portal-sec-99x');

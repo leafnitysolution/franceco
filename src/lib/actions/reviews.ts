@@ -4,6 +4,16 @@ import { db } from '@/lib/db';
 import { revalidatePath } from 'next/cache';
 import { headers } from 'next/headers';
 import { getAdminSession } from '@/lib/auth';
+import { getSetting, saveSettings } from '@/lib/settings';
+import { invalidateExternalReviewsCache } from '@/lib/externalReviewsCache';
+
+function revalidateReviewViews() {
+  invalidateExternalReviewsCache();
+  revalidatePath('/ffs-portal-sec-99x/reviews');
+  revalidatePath('/reviews');
+  revalidatePath('/');
+  revalidatePath('/api/reviews/external');
+}
 
 // Rate Limiter for public reviews (3 reviews per hour per IP)
 const reviewRateLimitMap = new Map<string, number[]>();
@@ -132,9 +142,7 @@ export async function adminCreateReviewAction(data: {
       },
     });
 
-    revalidatePath('/ffs-portal-sec-99x/reviews');
-    revalidatePath('/reviews');
-    revalidatePath('/');
+    revalidateReviewViews();
     return { success: true, review };
   } catch (err: any) {
     console.error('Error in adminCreateReviewAction:', err);
@@ -177,9 +185,7 @@ export async function adminUpdateReviewAction(
       },
     });
 
-    revalidatePath('/ffs-portal-sec-99x/reviews');
-    revalidatePath('/reviews');
-    revalidatePath('/');
+    revalidateReviewViews();
     return { success: true, review };
   } catch (err: any) {
     console.error('Error in adminUpdateReviewAction:', err);
@@ -192,9 +198,7 @@ export async function adminPublishReviewAction(id: string) {
   if (!auth) return { success: false, error: 'Unauthorized' };
 
   await db.review.update({ where: { id }, data: { isPublished: true } });
-  revalidatePath('/ffs-portal-sec-99x/reviews');
-  revalidatePath('/reviews');
-  revalidatePath('/');
+  revalidateReviewViews();
   return { success: true };
 }
 
@@ -203,9 +207,7 @@ export async function adminUnpublishReviewAction(id: string) {
   if (!auth) return { success: false, error: 'Unauthorized' };
 
   await db.review.update({ where: { id }, data: { isPublished: false } });
-  revalidatePath('/ffs-portal-sec-99x/reviews');
-  revalidatePath('/reviews');
-  revalidatePath('/');
+  revalidateReviewViews();
   return { success: true };
 }
 
@@ -214,8 +216,78 @@ export async function adminDeleteReviewAction(id: string) {
   if (!auth) return { success: false, error: 'Unauthorized' };
 
   await db.review.delete({ where: { id } });
-  revalidatePath('/ffs-portal-sec-99x/reviews');
-  revalidatePath('/reviews');
-  revalidatePath('/');
+  revalidateReviewViews();
   return { success: true };
+}
+
+/**
+ * Updates or clears the customer photo shown for any live-synced review (Google, TripAdvisor, or DB).
+ * DB-backed reviews update the Review table directly; Google/TripAdvisor API reviews persist via SystemSetting.
+ */
+export async function adminUpdateExternalReviewPhotoAction(params: {
+  reviewId?: string | number;
+  overrideKey: string;
+  imageUrl: string | null;
+}) {
+  const auth = await getAdminSession();
+  if (!auth) return { success: false, error: 'Unauthorized' };
+
+  try {
+    const cleanUrl = params.imageUrl?.trim() || null;
+    const rawId = params.reviewId !== undefined && params.reviewId !== null ? String(params.reviewId) : '';
+
+    // Parse existing override dictionary first
+    let overrides: Record<string, string> = {};
+    try {
+      const raw = await getSetting('EXTERNAL_REVIEW_PHOTOS', '{}');
+      if (raw && raw.trim().startsWith('{')) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+          overrides = parsed;
+        }
+      }
+    } catch {}
+
+    // If this review is stored in PostgreSQL db.review, update it directly
+    let updatedDbReview: any = null;
+    if (rawId) {
+      const existing = await db.review.findUnique({ where: { id: rawId } }).catch(() => null);
+      if (existing) {
+        updatedDbReview = await db.review.update({
+          where: { id: rawId },
+          data: { imageUrl: cleanUrl },
+        });
+      }
+    }
+
+    // Also update/clear the override entry so Google / TripAdvisor API reviews persist across syncs
+    if (!updatedDbReview) {
+      if (cleanUrl) {
+        if (params.overrideKey) overrides[params.overrideKey] = cleanUrl;
+        if (rawId) overrides[rawId] = cleanUrl;
+      } else {
+        if (params.overrideKey) delete overrides[params.overrideKey];
+        if (rawId) delete overrides[rawId];
+      }
+    } else {
+      // Remove any redundant override for DB-backed reviews so future edits inside All Reviews stay authoritative
+      if (params.overrideKey) delete overrides[params.overrideKey];
+      if (rawId) delete overrides[rawId];
+    }
+
+    await saveSettings({
+      EXTERNAL_REVIEW_PHOTOS: JSON.stringify(overrides),
+    });
+
+    revalidateReviewViews();
+
+    return {
+      success: true,
+      imageUrl: cleanUrl,
+      updatedDbReview,
+    };
+  } catch (err: any) {
+    console.error('Error in adminUpdateExternalReviewPhotoAction:', err);
+    return { success: false, error: err?.message || 'Failed to update synced review photo.' };
+  }
 }

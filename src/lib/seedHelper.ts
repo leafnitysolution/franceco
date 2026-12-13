@@ -1,6 +1,9 @@
 import { db } from './db';
 
-export async function ensureLocationCategoriesSeeded() {
+export async function ensureLocationCategoriesSeeded(forceManual = false) {
+  if (!forceManual) {
+    return;
+  }
   try {
     const defaultCats = [
       { key: 'AIRPORT', name: 'Paris Airports', sortOrder: 1 },
@@ -25,8 +28,8 @@ export async function ensureLocationCategoriesSeeded() {
 let hasVerifiedSeed = false;
 
 export async function ensureLocationsSeeded(forceManual = false) {
-  // Disabled automatic runtime data upload in production
-  if (!forceManual && process.env.ENABLE_AUTO_SEED !== 'true') {
+  // Never auto-push or mutate database rows at runtime; only run when invoked manually via prisma/seed.ts
+  if (!forceManual) {
     return;
   }
   if (hasVerifiedSeed) return;
@@ -38,7 +41,7 @@ export async function ensureLocationsSeeded(forceManual = false) {
       return;
     }
 
-    await ensureLocationCategoriesSeeded();
+    await ensureLocationCategoriesSeeded(true);
 
     // 1. Hub Locations (Airports, Theme Parks, City, Stations, Excursions)
     const cdg = await db.location.upsert({
