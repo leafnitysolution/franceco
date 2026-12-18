@@ -19,7 +19,7 @@ export interface FaqItem {
   answer: string;
 }
 
-export type VehicleTier = 'SEDAN' | 'ECONOMY_VAN' | 'BUSINESS_VAN' | 'MINIBUS';
+export type VehicleTier = 'SEDAN' | 'BUSINESS_SEDAN' | 'ECONOMY_VAN' | 'BUSINESS_VAN' | 'MINIBUS';
 
 export type BookingStatus = 'PENDING' | 'CONFIRMED' | 'COMPLETED' | 'CANCELLED';
 

@@ -256,6 +256,7 @@ export interface MatchedZoneRoute {
   zoneLabel: string;
   pricing: {
     sedan: number;
+    businessSedan: number;
     economyVan: number;
     businessVan: number;
     minibus: number;
@@ -299,6 +300,7 @@ export function findZoneRoute(
         zoneLabel: `${directMatch.origin?.name || 'Pickup'} ↔ ${directMatch.destination?.name || 'Drop-off'}`,
         pricing: {
           sedan: directMatch.sedanPriceEur,
+          businessSedan: directMatch.economyVanPriceEur,
           economyVan: directMatch.economyVanPriceEur,
           businessVan: directMatch.businessVanPriceEur,
           minibus: directMatch.minibusPriceEur,
@@ -337,6 +339,7 @@ export function findZoneRoute(
       zoneLabel: `${matchedRoute.origin?.name || originZone} ↔ ${matchedRoute.destination?.name || destZone}`,
       pricing: {
         sedan: matchedRoute.sedanPriceEur,
+        businessSedan: matchedRoute.economyVanPriceEur,
         economyVan: matchedRoute.economyVanPriceEur,
         businessVan: matchedRoute.businessVanPriceEur,
         minibus: matchedRoute.minibusPriceEur,

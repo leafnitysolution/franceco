@@ -61,10 +61,12 @@ export const DEFAULT_SETTINGS: Record<string, string> = {
 
   // Dynamic Auto-Rate & Minimum Pricing Engine
   MIN_FARE_SEDAN: '60',
+  MIN_FARE_BUSINESS_SEDAN: '90',
   MIN_FARE_ECONOMY_VAN: '80',
   MIN_FARE_BUSINESS_VAN: '110',
   MIN_FARE_MINIBUS: '160',
   RATE_PER_KM_SEDAN: '2.2',
+  RATE_PER_KM_BUSINESS_SEDAN: '2.9',
   RATE_PER_KM_ECONOMY_VAN: '2.9',
   RATE_PER_KM_BUSINESS_VAN: '3.8',
   RATE_PER_KM_MINIBUS: '5.0',
@@ -196,10 +198,12 @@ export function invalidateSettingsCache(key?: string): void {
 
 export interface PricingEngineSettings {
   minFareSedan: number;
+  minFareBusinessSedan: number;
   minFareEconomyVan: number;
   minFareBusinessVan: number;
   minFareMinibus: number;
   ratePerKmSedan: number;
+  ratePerKmBusinessSedan: number;
   ratePerKmEconomyVan: number;
   ratePerKmBusinessVan: number;
   ratePerKmMinibus: number;
@@ -213,10 +217,12 @@ export interface PricingEngineSettings {
 export async function getPricingSettings(): Promise<PricingEngineSettings> {
   const [
     minSedan,
+    minBizSedan,
     minEcoVan,
     minBizVan,
     minMinibus,
     rateSedan,
+    rateBizSedan,
     rateEcoVan,
     rateBizVan,
     rateMinibus,
@@ -224,10 +230,12 @@ export async function getPricingSettings(): Promise<PricingEngineSettings> {
     parisMin,
   ] = await Promise.all([
     getSetting('MIN_FARE_SEDAN', '60'),
+    getSetting('MIN_FARE_BUSINESS_SEDAN', '90'),
     getSetting('MIN_FARE_ECONOMY_VAN', '80'),
     getSetting('MIN_FARE_BUSINESS_VAN', '110'),
     getSetting('MIN_FARE_MINIBUS', '160'),
     getSetting('RATE_PER_KM_SEDAN', '2.2'),
+    getSetting('RATE_PER_KM_BUSINESS_SEDAN', '2.9'),
     getSetting('RATE_PER_KM_ECONOMY_VAN', '2.9'),
     getSetting('RATE_PER_KM_BUSINESS_VAN', '3.8'),
     getSetting('RATE_PER_KM_MINIBUS', '5.0'),
@@ -237,10 +245,12 @@ export async function getPricingSettings(): Promise<PricingEngineSettings> {
 
   return {
     minFareSedan: Math.max(20, parseFloat(minSedan) || 60),
+    minFareBusinessSedan: Math.max(30, parseFloat(minBizSedan) || 90),
     minFareEconomyVan: Math.max(30, parseFloat(minEcoVan) || 80),
     minFareBusinessVan: Math.max(40, parseFloat(minBizVan) || 110),
     minFareMinibus: Math.max(60, parseFloat(minMinibus) || 160),
     ratePerKmSedan: Math.max(1.0, parseFloat(rateSedan) || 2.2),
+    ratePerKmBusinessSedan: Math.max(1.0, parseFloat(rateBizSedan) || 2.9),
     ratePerKmEconomyVan: Math.max(1.2, parseFloat(rateEcoVan) || 2.9),
     ratePerKmBusinessVan: Math.max(1.5, parseFloat(rateBizVan) || 3.8),
     ratePerKmMinibus: Math.max(2.0, parseFloat(rateMinibus) || 5.0),

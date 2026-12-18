@@ -34,7 +34,7 @@ async function verifyPartnerApiKey(req: NextRequest): Promise<boolean> {
   return false;
 }
 
-const VALID_VEHICLE_TIERS = ['SEDAN', 'ECONOMY_VAN', 'BUSINESS_VAN', 'MINIBUS'] as const;
+const VALID_VEHICLE_TIERS = ['SEDAN', 'BUSINESS_SEDAN', 'ECONOMY_VAN', 'BUSINESS_VAN', 'MINIBUS'] as const;
 
 export async function POST(req: NextRequest) {
   if (!(await verifyPartnerApiKey(req))) {
@@ -168,7 +168,16 @@ export async function POST(req: NextRequest) {
           ? route.minibusPriceEur
           : route.economyVanPriceEur;
     } else {
-      basePrice = vehicleTier === 'SEDAN' ? 75 : vehicleTier === 'BUSINESS_VAN' ? 120 : vehicleTier === 'MINIBUS' ? 180 : 95;
+      basePrice =
+        vehicleTier === 'SEDAN'
+          ? 75
+          : vehicleTier === 'BUSINESS_VAN'
+          ? 120
+          : vehicleTier === 'MINIBUS'
+          ? 180
+          : vehicleTier === 'BUSINESS_SEDAN'
+          ? 90
+          : 95;
     }
 
     const isReturn = Boolean(returnDateTime);

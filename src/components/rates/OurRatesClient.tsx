@@ -29,7 +29,7 @@ import { VehicleTier } from '@/types';
 
 interface VehicleOption {
   tier: VehicleTier;
-  key: 'sedan' | 'economyVan' | 'businessVan' | 'minibus';
+  key: 'sedan' | 'businessSedan' | 'economyVan' | 'businessVan' | 'minibus';
   label: string;
   pax: string;
   paxCount: number;
@@ -48,8 +48,19 @@ const VEHICLE_OPTIONS: VehicleOption[] = [
     paxCount: 2,
     hourlyRate: 65,
     kmRate: 2.0,
-    desc: 'Mercedes E-Class / Executive Sedan',
+    desc: 'Peugeot 508, VW Passat / Comfort Sedan',
     icon: '🚗',
+  },
+  {
+    tier: 'BUSINESS_SEDAN',
+    key: 'businessSedan',
+    label: 'Business Sedan',
+    pax: '1–3 Pax',
+    paxCount: 2,
+    hourlyRate: 80,
+    kmRate: 2.9,
+    desc: 'Mercedes E-Class • No Extra Wait/Airport Fees',
+    icon: '🚘',
   },
   {
     tier: 'ECONOMY_VAN',
@@ -166,7 +177,7 @@ export function OurRatesClient({ locations, initialRoutes }: OurRatesClientProps
   const [customRouteData, setCustomRouteData] = useState<{
     distanceKm: number;
     durationMinutes: number;
-    pricing: { sedan: number; economyVan: number; businessVan: number; minibus: number };
+    pricing: { sedan: number; businessSedan?: number; economyVan: number; businessVan: number; minibus: number };
   } | null>(null);
   const [isCalculatingCustom, setIsCalculatingCustom] = useState(false);
   const [customCalcError, setCustomCalcError] = useState<string | null>(null);
@@ -299,7 +310,7 @@ export function OurRatesClient({ locations, initialRoutes }: OurRatesClientProps
   const handleBookRoute = (
     originLoc: any,
     destLoc: any,
-    pricing: { sedan: number; economyVan: number; businessVan: number; minibus: number },
+    pricing: { sedan: number; businessSedan?: number; economyVan: number; businessVan: number; minibus: number },
     distanceKm: number,
     durationMinutes: number,
     isDynamic: boolean = false,
@@ -631,9 +642,9 @@ export function OurRatesClient({ locations, initialRoutes }: OurRatesClientProps
                         <span>SELECT VEHICLE CATEGORY (CLICK TO CHOOSE):</span>
                         <span className="text-gold-700 font-extrabold">{selectedVehicleConfig.label} Active</span>
                       </div>
-                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-center text-xs font-bold">
+                      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 text-center text-xs font-bold">
                         {VEHICLE_OPTIONS.map((v) => {
-                          const price = customRouteData.pricing[v.key];
+                          const price = customRouteData.pricing[v.key] ?? customRouteData.pricing.economyVan;
                           const isSelected = selectedVehicleTier === v.tier;
                           return (
                             <button
@@ -691,7 +702,7 @@ export function OurRatesClient({ locations, initialRoutes }: OurRatesClientProps
                       className="w-full py-4 rounded-xl bg-gold-600 hover:bg-gold-700 text-white font-extrabold text-xs sm:text-sm uppercase tracking-wider shadow-lg hover:shadow-xl transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-95"
                     >
                       <span>
-                        Book {selectedVehicleConfig.label} ({customRouteData.pricing[selectedVehicleConfig.key]}€) Now
+                        Book {selectedVehicleConfig.label} ({customRouteData.pricing[selectedVehicleConfig.key] ?? customRouteData.pricing.economyVan}€) Now
                       </span>
                       <ArrowRight className="w-4 h-4" />
                     </button>
@@ -746,7 +757,7 @@ export function OurRatesClient({ locations, initialRoutes }: OurRatesClientProps
                           const oneWay =
                             opt.tier === 'SEDAN'
                               ? route.sedanPriceEur
-                              : opt.tier === 'ECONOMY_VAN'
+                              : opt.tier === 'BUSINESS_SEDAN' || opt.tier === 'ECONOMY_VAN'
                               ? route.economyVanPriceEur
                               : opt.tier === 'BUSINESS_VAN'
                               ? route.businessVanPriceEur
@@ -847,7 +858,7 @@ export function OurRatesClient({ locations, initialRoutes }: OurRatesClientProps
             </div>
 
             {/* Official Hourly Pricing Cards (CAR: 65€/h • VAN: 80€/h) */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
               {VEHICLE_OPTIONS.map((v) => {
                 const isSelected = selectedVehicleTier === v.tier;
                 return (

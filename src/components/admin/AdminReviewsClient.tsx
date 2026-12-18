@@ -50,6 +50,10 @@ interface AdminReviewsClientProps {
 }
 
 const PRESET_CUSTOMER_PHOTOS = [
+  { label: 'Chauffeur & Family at Invalides', url: '/images/reviews/google_invalides_family.jpg' },
+  { label: 'Airport Terminal Pickup Selfie', url: '/images/reviews/google_airport_pickup.jpg' },
+  { label: 'Night Tour at Eiffel Tower', url: '/images/reviews/google_eiffel_night.jpg' },
+  { label: 'CDG Terminal 2C Meet & Greet', url: '/images/reviews/google_cdg_meet_greet.jpg' },
   { label: 'Family with Chauffeur at Van', url: '/images/reviews/review_family_travel.jpg' },
   { label: 'Family Arrival at Disneyland', url: '/images/reviews/review_family_disney.jpg' },
   { label: 'Chauffeur Meet & Greet at CDG Terminal', url: '/images/reviews/review_airport_meet.jpg' },

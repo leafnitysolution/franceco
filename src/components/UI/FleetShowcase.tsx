@@ -40,6 +40,24 @@ export function FleetShowcase({
       ],
     },
     {
+      id: 'BUSINESS_SEDAN',
+      name: t('businessSedanName'),
+      tagline: 'Executive Mercedes E-Class comfort',
+      model: 'Mercedes-Benz E-Class Executive',
+      image: '/images/fleet_sedan.jpg',
+      maxPax: 3,
+      maxBags: 3,
+      price: economyVanPrice,
+      isPopular: false,
+      features: [
+        'Mercedes E-Class Executive Sedan',
+        '3 Passengers + 3 Standard Bags',
+        'Same transfer grid as Economy Van',
+        'No extra wait, airport or stop fees',
+        'Free child seats & meet & greet',
+      ],
+    },
+    {
       id: 'ECONOMY_VAN',
       name: t('economyVanName'),
       tagline: 'Most popular choice for Disney family trips',
@@ -109,7 +127,7 @@ export function FleetShowcase({
         </p>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-5">
         {vehicles.map((v) => (
           <div
             key={v.id}

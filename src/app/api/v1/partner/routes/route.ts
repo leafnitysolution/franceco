@@ -88,6 +88,7 @@ export async function GET(req: NextRequest) {
       estDurationMinutes: r.estDurationMinutes,
       pricingEur: {
         SEDAN: r.sedanPriceEur,
+        BUSINESS_SEDAN: r.economyVanPriceEur,
         ECONOMY_VAN: r.economyVanPriceEur,
         BUSINESS_VAN: r.businessVanPriceEur,
         MINIBUS: r.minibusPriceEur,

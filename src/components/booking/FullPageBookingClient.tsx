@@ -189,16 +189,27 @@ export function FullPageBookingClient({ locations, categories, routes, addons }:
   const getVehiclePrice = (tier: VehicleTier): number => {
     if (store.serviceMode === 'HOURLY_TOUR') {
       const hourlyRate =
-        tier === 'SEDAN' ? 65 : tier === 'ECONOMY_VAN' ? 80 : tier === 'BUSINESS_VAN' ? 110 : 150;
+        tier === 'SEDAN'
+          ? 65
+          : tier === 'ECONOMY_VAN' || tier === 'BUSINESS_SEDAN'
+          ? 80
+          : tier === 'BUSINESS_VAN'
+          ? 110
+          : 150;
       return store.rentalHours * hourlyRate;
     }
     if (store.serviceMode === 'DISTANCE') {
+      if (tier === 'BUSINESS_SEDAN') {
+        return Math.max(90, Math.round(store.estimatedKm * 2.9));
+      }
       const kmRate =
         tier === 'SEDAN' ? 2.0 : tier === 'ECONOMY_VAN' ? 2.7 : tier === 'BUSINESS_VAN' ? 3.5 : 4.5;
       return Math.max(40, Math.round(store.estimatedKm * kmRate));
     }
     return tier === 'SEDAN'
       ? store.sedanPriceEur
+      : tier === 'BUSINESS_SEDAN'
+      ? store.businessSedanPriceEur
       : tier === 'BUSINESS_VAN'
       ? store.businessVanPriceEur
       : tier === 'MINIBUS'
@@ -632,6 +643,16 @@ export function FullPageBookingClient({ locations, categories, routes, addons }:
                         checkedMax: 2,
                         handMax: 2,
                         price: getVehiclePrice('SEDAN'),
+                        image: '/images/fleet_sedan.jpg',
+                      },
+                      {
+                        tier: 'BUSINESS_SEDAN' as VehicleTier,
+                        title: 'Business Sedan (Mercedes E-Class)',
+                        desc: 'Up to 3 passengers. Max Luggage: 2 checked, 2 hand. No extra wait or airport fees.',
+                        paxMax: 3,
+                        checkedMax: 2,
+                        handMax: 2,
+                        price: getVehiclePrice('BUSINESS_SEDAN'),
                         image: '/images/fleet_sedan.jpg',
                       },
                       {

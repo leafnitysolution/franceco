@@ -100,6 +100,7 @@ export const TRANSLATIONS: Record<LanguageCode, Record<string, string>> = {
     payOnArrival: 'Pay Chauffeur on Arrival',
     noDepositRequired: 'No deposit required • Free cancellation',
     sedanName: 'Berline Sedan',
+    businessSedanName: 'Business Sedan (E-Class)',
     economyVanName: 'Economy Van',
     businessVanName: 'VIP Business Van',
     minibusName: 'Executive Minibus',
@@ -241,6 +242,7 @@ export const TRANSLATIONS: Record<LanguageCode, Record<string, string>> = {
     payOnArrival: 'Pago al Chófer a la Llegada',
     noDepositRequired: 'Sin depósito requerido • Cancelación gratuita',
     sedanName: 'Berline Sedán',
+    businessSedanName: 'Sedán Business (Clase E)',
     economyVanName: 'Van Económica',
     businessVanName: 'Van VIP Business',
     minibusName: 'Minibús Ejecutivo',
@@ -382,6 +384,7 @@ export const TRANSLATIONS: Record<LanguageCode, Record<string, string>> = {
     payOnArrival: 'Paiement au Chauffeur à l’Arrivée',
     noDepositRequired: 'Aucun acompte requis • Annulation gratuite',
     sedanName: 'Berline de Luxe',
+    businessSedanName: 'Berline Affaires (Classe E)',
     economyVanName: 'Van Économique',
     businessVanName: 'Van VIP Business',
     minibusName: 'Minibus Exécutif',
@@ -523,6 +526,7 @@ export const TRANSLATIONS: Record<LanguageCode, Record<string, string>> = {
     payOnArrival: 'Paga all’Autista all’Arrivo',
     noDepositRequired: 'Nessun acconto richiesto • Cancellazione gratuita',
     sedanName: 'Berlina Sedan',
+    businessSedanName: 'Berlina Business (Classe E)',
     economyVanName: 'Van Economy',
     businessVanName: 'Van VIP Business',
     minibusName: 'Minibus Executive',
@@ -664,6 +668,7 @@ export const TRANSLATIONS: Record<LanguageCode, Record<string, string>> = {
     payOnArrival: 'Zahlung beim Chauffeur bei Ankunft',
     noDepositRequired: 'Keine Anzahlung erforderlich • Kostenlose Stornierung',
     sedanName: 'Berline Limousine',
+    businessSedanName: 'Business-Limousine (E-Klasse)',
     economyVanName: 'Economy Van',
     businessVanName: 'VIP Business Van',
     minibusName: 'Executive Minibus',
@@ -805,6 +810,7 @@ export const TRANSLATIONS: Record<LanguageCode, Record<string, string>> = {
     payOnArrival: 'Pagamento ao Motorista na Chegada',
     noDepositRequired: 'Sem depósito necessário • Cancelamento gratuito',
     sedanName: 'Sedan de Luxo',
+    businessSedanName: 'Sedan Executivo (Classe E)',
     economyVanName: 'Van Econômica',
     businessVanName: 'Van VIP Business',
     minibusName: 'Minibuss Executivo',
@@ -930,8 +936,71 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
       if (found) {
         setCurrentLanguageState(found);
         syncGoogleTranslateCookie(saved);
+        return;
       }
     }
+
+    const applyDetectedLang = (code: LanguageCode) => {
+      const found = LANGUAGES.find((l) => l.code === code);
+      if (found) {
+        setCurrentLanguageState(found);
+        syncGoogleTranslateCookie(code);
+      }
+    };
+
+    const cachedGeoLang = sessionStorage.getItem('francego_geo_lang') as LanguageCode | null;
+    if (cachedGeoLang && LANGUAGES.some((l) => l.code === cachedGeoLang)) {
+      applyDetectedLang(cachedGeoLang);
+      return;
+    }
+
+    try {
+      const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+      const tzMap: Record<string, LanguageCode> = {
+        'Europe/Paris': 'fr',
+        'Europe/Monaco': 'fr',
+        'Europe/Madrid': 'es',
+        'Atlantic/Canary': 'es',
+        'America/Mexico_City': 'es',
+        'America/Argentina/Buenos_Aires': 'es',
+        'America/Bogota': 'es',
+        'Europe/Rome': 'it',
+        'Europe/Berlin': 'de',
+        'Europe/Vienna': 'de',
+        'Europe/Lisbon': 'pt',
+        'America/Sao_Paulo': 'pt',
+      };
+      if (tzMap[tz]) {
+        applyDetectedLang(tzMap[tz]);
+      } else {
+        const navList = navigator.languages?.length ? navigator.languages : [navigator.language];
+        for (const loc of navList) {
+          const prefix = loc?.slice(0, 2).toLowerCase() as LanguageCode;
+          if (LANGUAGES.some((l) => l.code === prefix)) {
+            applyDetectedLang(prefix);
+            break;
+          }
+        }
+      }
+    } catch {}
+
+    let cancelled = false;
+    fetch('/api/geo-language')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (cancelled || !data?.language) return;
+        if (localStorage.getItem('francego_lang')) return;
+        const detected = data.language as LanguageCode;
+        if (LANGUAGES.some((l) => l.code === detected)) {
+          sessionStorage.setItem('francego_geo_lang', detected);
+          applyDetectedLang(detected);
+        }
+      })
+      .catch(() => {});
+
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const setLanguage = (langCode: LanguageCode) => {

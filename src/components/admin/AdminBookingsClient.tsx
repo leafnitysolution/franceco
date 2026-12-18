@@ -235,6 +235,7 @@ export function AdminBookingsClient({ initialBookings }: AdminBookingsClientProp
               >
                 <option value="ALL">All Vehicles</option>
                 <option value="SEDAN">SEDAN</option>
+                <option value="BUSINESS_SEDAN">BUSINESS SEDAN (E-CLASS)</option>
                 <option value="ECONOMY_VAN">ECONOMY VAN</option>
                 <option value="BUSINESS_VAN">BUSINESS VAN</option>
                 <option value="MINIBUS">MINIBUS</option>
@@ -306,6 +307,8 @@ export function AdminBookingsClient({ initialBookings }: AdminBookingsClientProp
                   const vehicleLabel =
                     b.vehicleTier === 'SEDAN'
                       ? 'Berline Sedan'
+                      : b.vehicleTier === 'BUSINESS_SEDAN'
+                      ? 'Business Sedan (E-Class)'
                       : b.vehicleTier === 'BUSINESS_VAN'
                       ? 'VIP Business Van'
                       : b.vehicleTier === 'MINIBUS'

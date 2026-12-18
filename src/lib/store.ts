@@ -41,6 +41,7 @@ interface BookingStoreState {
 
   // Custom price overrides per vehicle tier from active route
   sedanPriceEur: number;
+  businessSedanPriceEur: number;
   economyVanPriceEur: number;
   businessVanPriceEur: number;
   minibusPriceEur: number;
@@ -74,7 +75,7 @@ interface BookingStoreState {
   setDistanceRouteCalculated: (calculated: boolean) => void;
   setIsFixedZoneRate: (isFixed: boolean, zoneName?: string | null) => void;
   setCustomerDetails: (details: { name: string; email: string; phone: string; notes?: string }) => void;
-  setRoutePricing: (prices: { sedan: number; economyVan: number; businessVan: number; minibus?: number }) => void;
+  setRoutePricing: (prices: { sedan: number; businessSedan?: number; economyVan: number; businessVan: number; minibus?: number }) => void;
   openModal: () => void;
   closeModal: () => void;
   setStep: (step: 1 | 2 | 3) => void;
@@ -117,6 +118,7 @@ export const useBookingStore = create<BookingStoreState>((set, get) => ({
   matchedZoneName: null,
 
   sedanPriceEur: 70,
+  businessSedanPriceEur: 90,
   economyVanPriceEur: 90,
   businessVanPriceEur: 120,
   minibusPriceEur: 180,
@@ -194,6 +196,7 @@ export const useBookingStore = create<BookingStoreState>((set, get) => ({
   setRoutePricing: (prices) =>
     set({
       sedanPriceEur: prices.sedan,
+      businessSedanPriceEur: prices.businessSedan ?? prices.economyVan,
       economyVanPriceEur: prices.economyVan,
       businessVanPriceEur: prices.businessVan,
       minibusPriceEur: prices.minibus || 180,

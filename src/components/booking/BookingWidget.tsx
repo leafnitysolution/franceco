@@ -9,7 +9,7 @@ import { VehicleCard } from './VehicleCard';
 import { LocationDropdown } from './LocationDropdown';
 import { AddressDetailInput, needsSpecificAddressInput } from './AddressDetailInput';
 import { findZoneRoute } from '@/lib/zoneResolver';
-import { TripAdvisorLogo } from '@/components/UI/TrustBadges';
+import { TripAdvisorLockupLogo } from '@/components/UI/TrustBadges';
 import { useLanguage } from '@/lib/LanguageContext';
 import { formatCurrency } from '@/lib/utils';
 import { CountryCodePhoneInput } from '@/components/UI/CountryCodePhoneInput';
@@ -93,6 +93,7 @@ export function BookingWidget({
 
     store.setRoutePricing({
       sedan: defaultSedanPrice,
+      businessSedan: defaultEconomyVanPrice,
       economyVan: defaultEconomyVanPrice,
       businessVan: defaultBusinessVanPrice,
       minibus: defaultMinibusPrice,
@@ -198,11 +199,20 @@ export function BookingWidget({
   const getVehiclePrice = (tier: string): number => {
     if (store.serviceMode === 'HOURLY_TOUR') {
       const hourlyRate =
-        tier === 'SEDAN' ? 65 : tier === 'ECONOMY_VAN' ? 80 : tier === 'BUSINESS_VAN' ? 110 : 150;
+        tier === 'SEDAN'
+          ? 65
+          : tier === 'ECONOMY_VAN' || tier === 'BUSINESS_SEDAN'
+          ? 80
+          : tier === 'BUSINESS_VAN'
+          ? 110
+          : 150;
       return store.rentalHours * hourlyRate;
     }
 
     if (store.serviceMode === 'DISTANCE') {
+      if (tier === 'BUSINESS_SEDAN') {
+        return Math.max(90, Math.round(store.estimatedKm * 2.9));
+      }
       const kmRate =
         tier === 'SEDAN' ? 2.0 : tier === 'ECONOMY_VAN' ? 2.7 : tier === 'BUSINESS_VAN' ? 3.5 : 4.5;
       return Math.max(40, Math.round(store.estimatedKm * kmRate));
@@ -211,6 +221,8 @@ export function BookingWidget({
     // Default TRANSFER mode
     return tier === 'SEDAN'
       ? store.sedanPriceEur
+      : tier === 'BUSINESS_SEDAN'
+      ? store.businessSedanPriceEur
       : tier === 'BUSINESS_VAN'
       ? store.businessVanPriceEur
       : tier === 'MINIBUS'
@@ -902,6 +914,23 @@ export function BookingWidget({
                     onSelect={() => store.setVehicleTier('SEDAN')}
                   />
                   <VehicleCard
+                    tier="BUSINESS_SEDAN"
+                    title={t('businessSedanName')}
+                    paxLimit={3}
+                    bagLimit={3}
+                    price={getVehiclePrice('BUSINESS_SEDAN')}
+                    rateLabel={
+                      store.serviceMode === 'HOURLY_TOUR'
+                        ? '80€ / Hour (Guide Included)'
+                        : store.serviceMode === 'DISTANCE'
+                        ? '2.90 € / KM (Min €90)'
+                        : undefined
+                    }
+                    isRoundTrip={store.isReturn && store.serviceMode !== 'HOURLY_TOUR'}
+                    isSelected={store.vehicleTier === 'BUSINESS_SEDAN'}
+                    onSelect={() => store.setVehicleTier('BUSINESS_SEDAN')}
+                  />
+                  <VehicleCard
                     tier="ECONOMY_VAN"
                     title={t('economyVanName')}
                     paxLimit={8}
@@ -1149,15 +1178,10 @@ export function BookingWidget({
           href="https://www.tripadvisor.com"
           target="_blank"
           rel="noopener noreferrer"
-          className="border border-[#E5D7BC] bg-[#F7F2E7] hover:bg-[#EAE0CA] transition-colors rounded-lg px-3 py-1 flex items-center gap-2 group shadow-2xs"
+          className="border border-[#E5D7BC] bg-[#F7F2E7] hover:bg-[#EAE0CA] transition-colors rounded-lg px-3 py-1.5 flex flex-col items-center justify-center gap-0.5 group shadow-2xs"
         >
-          <TripAdvisorLogo className="w-5 h-5 shrink-0" />
-          <div className="text-left">
-            <div className="text-[9px] font-black text-slate-800 leading-tight group-hover:underline flex items-center gap-1">
-              <span>Tripadvisor</span>
-            </div>
-            <div className="text-[9px] font-bold text-navy-900 leading-none">Ranked #6 Travellers' Choice</div>
-          </div>
+          <TripAdvisorLockupLogo className="h-4 w-auto shrink-0" />
+          <div className="text-[9px] font-bold text-navy-900 leading-none">Ranked #6 Travellers&apos; Choice</div>
         </a>
       </div>
     </div>

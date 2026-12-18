@@ -19,13 +19,25 @@ export function GoogleTranslateBridge() {
 
     const targetCode = currentLanguage.code;
 
-    // Trigger select dropdown if already rendered in DOM
-    const select = document.querySelector('.goog-te-combo') as HTMLSelectElement | null;
-    if (select) {
-      if (select.value !== targetCode) {
+    const syncCombo = () => {
+      const select = document.querySelector('.goog-te-combo') as HTMLSelectElement | null;
+      if (select && select.value !== targetCode) {
         select.value = targetCode;
         select.dispatchEvent(new Event('change'));
+        return true;
       }
+      return Boolean(select);
+    };
+
+    if (!syncCombo()) {
+      let attempts = 0;
+      const timer = setInterval(() => {
+        attempts += 1;
+        if (syncCombo() || attempts >= 20) {
+          clearInterval(timer);
+        }
+      }, 250);
+      return () => clearInterval(timer);
     }
   }, [currentLanguage]);
 

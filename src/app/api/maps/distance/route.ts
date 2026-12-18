@@ -12,6 +12,7 @@ interface RouteCacheEntry {
   matchedZoneLabel?: string;
   pricing: {
     sedan: number;
+    businessSedan: number;
     economyVan: number;
     businessVan: number;
     minibus: number;
@@ -65,7 +66,13 @@ function calculateDynamicTierPrices(
     minibus = Math.max(Math.round(pricing.parisIntramurosMinFare * 2.3), minibus);
   }
 
-  return { sedan, economyVan, businessVan, minibus };
+  // Mercedes E-Class (Business Sedan): strict €90 min floor & €2.90/km regardless of distance, no wait/airport surcharge
+  const businessSedan = Math.max(
+    pricing.minFareBusinessSedan,
+    Math.round(distanceKm * pricing.ratePerKmBusinessSedan)
+  );
+
+  return { sedan, businessSedan, economyVan, businessVan, minibus };
 }
 
 export async function POST(req: NextRequest) {

@@ -48,6 +48,8 @@ export async function sendBookingConfirmationEmails(data: EmailPayload) {
   const vehicleName =
     data.vehicleTier === 'SEDAN'
       ? 'Berline Sedan (1-3 Pax)'
+      : data.vehicleTier === 'BUSINESS_SEDAN'
+      ? 'Business Sedan - Mercedes E-Class (1-3 Pax)'
       : data.vehicleTier === 'BUSINESS_VAN'
       ? 'VIP Business Van (1-7 Pax)'
       : data.vehicleTier === 'MINIBUS'

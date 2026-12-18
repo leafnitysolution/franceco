@@ -49,7 +49,7 @@ export const bookingFormSchema = z
     returnTime: z.string().optional(),
     returnFlightNumber: z.string().trim().max(100).optional(),
     flightOrTrainNumber: z.string().trim().max(100).optional(),
-    vehicleTier: z.enum(['SEDAN', 'ECONOMY_VAN', 'BUSINESS_VAN', 'MINIBUS']),
+    vehicleTier: z.enum(['SEDAN', 'BUSINESS_SEDAN', 'ECONOMY_VAN', 'BUSINESS_VAN', 'MINIBUS']),
     passengers: z.number().int().min(1, 'At least 1 passenger required').max(16, 'Maximum 16 passengers'),
     luggageCount: z.number().int().min(0).max(20, 'Maximum 20 luggage items'),
     babySeats: z.number().int().min(0).max(6, 'Maximum 6 baby seats'),

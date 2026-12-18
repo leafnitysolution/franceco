@@ -140,8 +140,11 @@ export async function createBookingAction(formData: BookingFormValues) {
       });
     }
 
+    let isFixedRouteMatched = false;
     if (dbRoute) {
+      isFixedRouteMatched = true;
       if (validated.vehicleTier === 'SEDAN') calculatedOneWayFare = dbRoute.sedanPriceEur;
+      else if (validated.vehicleTier === 'BUSINESS_SEDAN') calculatedOneWayFare = dbRoute.economyVanPriceEur;
       else if (validated.vehicleTier === 'ECONOMY_VAN') calculatedOneWayFare = dbRoute.economyVanPriceEur;
       else if (validated.vehicleTier === 'BUSINESS_VAN') calculatedOneWayFare = dbRoute.businessVanPriceEur;
       else if (validated.vehicleTier === 'MINIBUS') calculatedOneWayFare = dbRoute.minibusPriceEur;
@@ -158,7 +161,9 @@ export async function createBookingAction(formData: BookingFormValues) {
           allRoutes
         );
         if (zoneMatch) {
+          isFixedRouteMatched = true;
           if (validated.vehicleTier === 'SEDAN') calculatedOneWayFare = zoneMatch.pricing.sedan;
+          else if (validated.vehicleTier === 'BUSINESS_SEDAN') calculatedOneWayFare = zoneMatch.pricing.businessSedan ?? zoneMatch.pricing.economyVan;
           else if (validated.vehicleTier === 'ECONOMY_VAN') calculatedOneWayFare = zoneMatch.pricing.economyVan;
           else if (validated.vehicleTier === 'BUSINESS_VAN') calculatedOneWayFare = zoneMatch.pricing.businessVan;
           else if (validated.vehicleTier === 'MINIBUS') calculatedOneWayFare = zoneMatch.pricing.minibus;
@@ -173,11 +178,13 @@ export async function createBookingAction(formData: BookingFormValues) {
       }
     }
 
-    // Enforce configured minimum floor fares so no trip can ever be booked below minimum floor price
+    // Enforce configured minimum floor fares (fixed routes for BUSINESS_SEDAN match the Economy Van grid directly)
     const pricingRules = await getPricingSettings();
     const tierMinFloor =
       validated.vehicleTier === 'SEDAN'
         ? pricingRules.minFareSedan
+        : validated.vehicleTier === 'BUSINESS_SEDAN'
+        ? (isFixedRouteMatched ? pricingRules.minFareEconomyVan : pricingRules.minFareBusinessSedan)
         : validated.vehicleTier === 'ECONOMY_VAN'
         ? pricingRules.minFareEconomyVan
         : validated.vehicleTier === 'BUSINESS_VAN'

@@ -8,6 +8,7 @@ import { FaqAccordion } from '@/components/UI/FaqAccordion';
 import { ShieldCheck, Clock, MapPin, CheckCircle2, Sparkles, HelpCircle, AlertCircle } from 'lucide-react';
 import { formatCurrency } from '@/lib/utils';
 import { ensureLocationsSeeded } from '@/lib/seedHelper';
+import { ROUTE_CONTENT_UPDATES } from '@/lib/routeSeoOverrides';
 
 import {
   getPublicRoutes,
@@ -34,6 +35,7 @@ function formatSlugToTitle(slug: string): string {
 
 export async function generateMetadata({ params }: RoutePageProps): Promise<Metadata> {
   const { slug } = await params;
+  const contentOverride = ROUTE_CONTENT_UPDATES[slug];
   let route: any = null;
   try {
     route = await db.route.findUnique({
@@ -43,9 +45,10 @@ export async function generateMetadata({ params }: RoutePageProps): Promise<Meta
     route = DEFAULT_ROUTES.find((r) => r.slug === slug) || null;
   }
 
-  const rawTitle = route?.metaTitle || `${formatSlugToTitle(slug)} Private Transfer`;
+  const rawTitle = contentOverride?.metaTitle || route?.metaTitle || `${formatSlugToTitle(slug)} Private Transfer`;
   const title = /francego/i.test(rawTitle) ? { absolute: rawTitle } : rawTitle;
   const description =
+    contentOverride?.metaDescription ||
     route?.metaDescription ||
     `Book door-to-door private transfers for ${formatSlugToTitle(
       slug
@@ -54,6 +57,7 @@ export async function generateMetadata({ params }: RoutePageProps): Promise<Meta
   return {
     title,
     description,
+    ...(contentOverride?.metaKeywords ? { keywords: contentOverride.metaKeywords } : {}),
     alternates: {
       canonical: `/transfers/${slug}`,
     },
@@ -62,6 +66,8 @@ export async function generateMetadata({ params }: RoutePageProps): Promise<Meta
 
 export default async function RoutePage({ params }: RoutePageProps) {
   const { slug } = await params;
+
+  const contentOverride = ROUTE_CONTENT_UPDATES[slug];
 
   let route: any = null;
   try {
@@ -73,6 +79,25 @@ export default async function RoutePage({ params }: RoutePageProps) {
         destination: true,
       },
     });
+    if (!route && contentOverride?.reverseSlugFallback) {
+      const reverseDbRoute = await db.route.findUnique({
+        where: { slug: contentOverride.reverseSlugFallback },
+        include: {
+          origin: true,
+          destination: true,
+        },
+      });
+      if (reverseDbRoute && reverseDbRoute.slug !== slug) {
+        route = {
+          ...reverseDbRoute,
+          slug,
+          originId: reverseDbRoute.destinationId,
+          destinationId: reverseDbRoute.originId,
+          origin: reverseDbRoute.destination,
+          destination: reverseDbRoute.origin,
+        };
+      }
+    }
   } catch (err) {
     console.warn('Database lookup failed in RoutePage, using fallback:', err);
   }
@@ -175,13 +200,21 @@ export default async function RoutePage({ params }: RoutePageProps) {
     } as any;
   }
 
-  const currentRoute = route!;
+  const currentRoute = {
+    ...route!,
+    h1Heading: contentOverride?.h1Heading || route!.h1Heading,
+    overviewText: contentOverride?.introText || route!.overviewText,
+  };
 
   let faqs = [];
-  try {
-    faqs = typeof currentRoute.faqs === 'string' ? JSON.parse(currentRoute.faqs) : currentRoute.faqs;
-  } catch {
-    faqs = [];
+  if (contentOverride?.faqs && contentOverride.faqs.length > 0) {
+    faqs = contentOverride.faqs;
+  } else {
+    try {
+      faqs = typeof currentRoute.faqs === 'string' ? JSON.parse(currentRoute.faqs) : currentRoute.faqs;
+    } catch {
+      faqs = [];
+    }
   }
 
   const resolvedHeroImage = currentRoute.imageUrl || heroImage;
@@ -280,13 +313,29 @@ export default async function RoutePage({ params }: RoutePageProps) {
           <div className="lg:col-span-2 space-y-8 min-w-0">
             <div className="space-y-4">
               <h2 className="font-serif text-2xl font-bold text-navy-900 tracking-tight">
-                About this Transfer Route ({currentRoute.origin?.shortCode || 'DEP'} → {currentRoute.destination?.shortCode || 'ARR'})
+                {contentOverride?.h1Heading ||
+                  `About this Transfer Route (${currentRoute.origin?.shortCode || 'DEP'} → ${currentRoute.destination?.shortCode || 'ARR'})`}
               </h2>
 
-              <div className="bg-white p-6 sm:p-8 rounded-3xl border border-[#E5D7BC] text-sm text-navy-900 leading-relaxed space-y-4 font-medium shadow-sm">
+              <div className="bg-white p-6 sm:p-8 rounded-3xl border border-[#E5D7BC] text-sm text-navy-900 leading-relaxed space-y-5 font-medium shadow-sm">
                 <p className="text-base font-semibold text-navy-900">
-                  Traveling between {currentRoute.origin?.name} and {currentRoute.destination?.name} can often be taxing with heavy bags or young children. Our private transfer service guarantees a smooth journey without waiting in taxi lines or transferring between public train stations.
+                  {currentRoute.overviewText}
                 </p>
+
+                {contentOverride?.sections && contentOverride.sections.length > 0 && (
+                  <div className="space-y-4 pt-2 border-t border-[#E5D7BC]/50">
+                    {contentOverride.sections.map((sec, idx) => (
+                      <div key={idx} className="space-y-1.5">
+                        <h3 className="font-serif text-lg font-bold text-navy-900">
+                          {sec.heading}
+                        </h3>
+                        <p className="text-sm text-slate-700 leading-relaxed">
+                          {sec.body}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
 
@@ -372,6 +421,11 @@ export default async function RoutePage({ params }: RoutePageProps) {
               <div className="flex justify-between items-center bg-[#F5F3ED] p-3.5 rounded-xl border border-[#E5D7BC]/40">
                 <span className="text-slate-700 font-semibold">Berline Sedan (1–3 Pax):</span>
                 <span className="text-navy-900 font-extrabold text-base">{formatCurrency(currentRoute.sedanPriceEur)}</span>
+              </div>
+
+              <div className="flex justify-between items-center bg-[#F5F3ED] p-3.5 rounded-xl border border-[#E5D7BC]/60">
+                <span className="text-navy-900 font-bold">Business Sedan — E-Class (1–3 Pax):</span>
+                <span className="text-navy-900 font-extrabold text-base">{formatCurrency(currentRoute.economyVanPriceEur)}</span>
               </div>
 
               <div className="flex justify-between items-center bg-[#F7F2E7] p-3.5 rounded-xl border border-[#E5D7BC]">

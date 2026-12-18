@@ -108,11 +108,13 @@ export function AdminSettingsClient({ initialSettings }: AdminSettingsClientProp
 
   const getSimulatedPricing = () => {
     const minSedan = Math.max(20, parseFloat(settings.MIN_FARE_SEDAN) || 60);
+    const minBizSedan = Math.max(30, parseFloat(settings.MIN_FARE_BUSINESS_SEDAN) || 90);
     const minEcoVan = Math.max(30, parseFloat(settings.MIN_FARE_ECONOMY_VAN) || 80);
     const minBizVan = Math.max(40, parseFloat(settings.MIN_FARE_BUSINESS_VAN) || 110);
     const minMinibus = Math.max(60, parseFloat(settings.MIN_FARE_MINIBUS) || 160);
 
     const rateSedan = Math.max(1.0, parseFloat(settings.RATE_PER_KM_SEDAN) || 2.2);
+    const rateBizSedan = Math.max(1.0, parseFloat(settings.RATE_PER_KM_BUSINESS_SEDAN) || 2.9);
     const rateEcoVan = Math.max(1.2, parseFloat(settings.RATE_PER_KM_ECONOMY_VAN) || 2.9);
     const rateBizVan = Math.max(1.5, parseFloat(settings.RATE_PER_KM_BUSINESS_VAN) || 3.8);
     const rateMinibus = Math.max(2.0, parseFloat(settings.RATE_PER_KM_MINIBUS) || 5.0);
@@ -121,16 +123,19 @@ export function AdminSettingsClient({ initialSettings }: AdminSettingsClientProp
     const parisMin = Math.max(30, parseFloat(settings.PARIS_INTRAMUROS_MIN_FARE) || 65);
 
     const calcSedanDist = Math.round(baseFee + simDistanceKm * rateSedan);
+    const calcBizSedanDist = Math.round(simDistanceKm * rateBizSedan);
     const calcEcoVanDist = Math.round(baseFee + simDistanceKm * rateEcoVan);
     const calcBizVanDist = Math.round(baseFee + simDistanceKm * rateBizVan);
     const calcMinibusDist = Math.round(baseFee + simDistanceKm * rateMinibus);
 
     let finalSedan = Math.max(minSedan, calcSedanDist);
+    const finalBizSedan = Math.max(minBizSedan, calcBizSedanDist);
     let finalEcoVan = Math.max(minEcoVan, calcEcoVanDist);
     let finalBizVan = Math.max(minBizVan, calcBizVanDist);
     let finalMinibus = Math.max(minMinibus, calcMinibusDist);
 
     let sedanFloorApplied = finalSedan === minSedan && calcSedanDist < minSedan;
+    const bizSedanFloorApplied = finalBizSedan === minBizSedan && calcBizSedanDist < minBizSedan;
     let ecoFloorApplied = finalEcoVan === minEcoVan && calcEcoVanDist < minEcoVan;
     let isParisApplied = false;
 
@@ -150,10 +155,12 @@ export function AdminSettingsClient({ initialSettings }: AdminSettingsClientProp
 
     return {
       sedan: finalSedan,
+      bizSedan: finalBizSedan,
       ecoVan: finalEcoVan,
       bizVan: finalBizVan,
       minibus: finalMinibus,
       sedanFloorApplied,
+      bizSedanFloorApplied,
       ecoFloorApplied,
       isParisApplied,
       calcSedanDist,
@@ -838,7 +845,7 @@ export function AdminSettingsClient({ initialSettings }: AdminSettingsClientProp
             </span>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
             <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-1">
               <label className="text-[11px] font-bold text-slate-600">Sedan Min Fare</label>
               <div className="relative">
@@ -853,6 +860,22 @@ export function AdminSettingsClient({ initialSettings }: AdminSettingsClientProp
                 />
               </div>
               <span className="text-[10px] text-slate-400 block">Default: €60 floor</span>
+            </div>
+
+            <div className="p-3.5 rounded-2xl bg-amber-50/40 border border-amber-200 space-y-1">
+              <label className="text-[11px] font-bold text-slate-700">Business Sedan Min</label>
+              <div className="relative">
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">€</span>
+                <input
+                  type="number"
+                  step="1"
+                  min="30"
+                  value={settings.MIN_FARE_BUSINESS_SEDAN || '90'}
+                  onChange={(e) => handleInputChange('MIN_FARE_BUSINESS_SEDAN', e.target.value)}
+                  className="w-full pl-7 pr-3 py-2 rounded-xl bg-white border border-amber-300 text-xs font-black text-slate-900 focus:outline-none focus:border-gold-500"
+                />
+              </div>
+              <span className="text-[10px] text-slate-500 block">Default: €90 (E-Class)</span>
             </div>
 
             <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-1">
@@ -914,7 +937,7 @@ export function AdminSettingsClient({ initialSettings }: AdminSettingsClientProp
             </h3>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
             <div className="p-3.5 rounded-2xl bg-blue-50/50 border border-blue-100 space-y-1">
               <label className="text-[11px] font-bold text-slate-700">Sedan Rate</label>
               <div className="relative">
@@ -930,6 +953,23 @@ export function AdminSettingsClient({ initialSettings }: AdminSettingsClientProp
                 <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] text-slate-400">/km</span>
               </div>
               <span className="text-[10px] text-slate-500 block">Default: €2.20 / km</span>
+            </div>
+
+            <div className="p-3.5 rounded-2xl bg-amber-50/50 border border-amber-200 space-y-1">
+              <label className="text-[11px] font-bold text-slate-700">Business Sedan Rate</label>
+              <div className="relative">
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">€</span>
+                <input
+                  type="number"
+                  step="0.1"
+                  min="1.0"
+                  value={settings.RATE_PER_KM_BUSINESS_SEDAN || '2.9'}
+                  onChange={(e) => handleInputChange('RATE_PER_KM_BUSINESS_SEDAN', e.target.value)}
+                  className="w-full pl-7 pr-10 py-2 rounded-xl bg-white border border-amber-300 text-xs font-black text-slate-900 focus:outline-none focus:border-gold-500"
+                />
+                <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] text-slate-400">/km</span>
+              </div>
+              <span className="text-[10px] text-slate-500 block">Default: €2.90 / km</span>
             </div>
 
             <div className="p-3.5 rounded-2xl bg-blue-50/50 border border-blue-100 space-y-1">
@@ -1070,7 +1110,7 @@ export function AdminSettingsClient({ initialSettings }: AdminSettingsClientProp
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 text-center">
                 <div className="p-3 rounded-xl bg-slate-800/80 border border-slate-700/80 space-y-1">
                   <div className="text-[10px] text-slate-400 font-bold">SEDAN</div>
                   <div className="text-2xl font-black text-amber-400">€{sim.sedan}</div>
@@ -1081,6 +1121,18 @@ export function AdminSettingsClient({ initialSettings }: AdminSettingsClientProp
                       <span className="text-emerald-400">● Floor (€{settings.MIN_FARE_SEDAN || 60})</span>
                     ) : (
                       <span className="text-blue-400">● Rate ({simDistanceKm}km x €{settings.RATE_PER_KM_SEDAN || '2.2'})</span>
+                    )}
+                  </div>
+                </div>
+
+                <div className="p-3 rounded-xl bg-slate-800/80 border border-amber-500/40 space-y-1">
+                  <div className="text-[10px] text-amber-300 font-bold">BUSINESS SEDAN</div>
+                  <div className="text-2xl font-black text-amber-400">€{sim.bizSedan}</div>
+                  <div className="text-[10px] font-bold text-slate-300">
+                    {sim.bizSedanFloorApplied ? (
+                      <span className="text-emerald-400">● Floor (€{settings.MIN_FARE_BUSINESS_SEDAN || 90})</span>
+                    ) : (
+                      <span className="text-blue-400">● Rate ({simDistanceKm}km x €{settings.RATE_PER_KM_BUSINESS_SEDAN || '2.9'})</span>
                     )}
                   </div>
                 </div>

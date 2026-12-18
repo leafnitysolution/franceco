@@ -38,6 +38,13 @@ const DEFAULT_CUSTOMER_PHOTOS = [
   '/images/reviews/review_business_client.jpg',
 ];
 
+const GOOGLE_CUSTOMER_PHOTOS = [
+  '/images/reviews/google_invalides_family.jpg',
+  '/images/reviews/google_airport_pickup.jpg',
+  '/images/reviews/google_eiffel_night.jpg',
+  '/images/reviews/google_cdg_meet_greet.jpg',
+];
+
 const DEFAULT_AVATARS = [
   '/images/reviews/avatar_sarah.jpg',
   '/images/reviews/avatar_michael.jpg',
@@ -250,7 +257,7 @@ async function fetchAndNormalizeReviews() {
                   verified: true,
                   title: 'Flawless Chauffeur Service',
                   review: text,
-                  imageUrl: DEFAULT_CUSTOMER_PHOTOS[idx % DEFAULT_CUSTOMER_PHOTOS.length],
+                  imageUrl: GOOGLE_CUSTOMER_PHOTOS[idx % GOOGLE_CUSTOMER_PHOTOS.length],
                   authorAvatar: nRev.authorAttribution?.photoUri || DEFAULT_AVATARS[idx % DEFAULT_AVATARS.length],
                   source: 'Google',
                 });
@@ -299,7 +306,7 @@ async function fetchAndNormalizeReviews() {
                     verified: true,
                     title: 'Highly Recommended VIP Service',
                     review: rev.text,
-                    imageUrl: DEFAULT_CUSTOMER_PHOTOS[idx % DEFAULT_CUSTOMER_PHOTOS.length],
+                    imageUrl: GOOGLE_CUSTOMER_PHOTOS[idx % GOOGLE_CUSTOMER_PHOTOS.length],
                     authorAvatar: rev.profile_photo_url || DEFAULT_AVATARS[idx % DEFAULT_AVATARS.length],
                     source: 'Google',
                   });
@@ -342,7 +349,11 @@ async function fetchAndNormalizeReviews() {
         ? r.title.trim()
         : DEFAULT_TITLES[idx % DEFAULT_TITLES.length],
     review: r.comment,
-    imageUrl: resolveSafePhoto(r.imageUrl, idx, DEFAULT_CUSTOMER_PHOTOS),
+    imageUrl: resolveSafePhoto(
+      r.imageUrl,
+      idx,
+      (r.source || '').toLowerCase().includes('google') ? GOOGLE_CUSTOMER_PHOTOS : DEFAULT_CUSTOMER_PHOTOS
+    ),
     authorAvatar: resolveSafePhoto(r.authorAvatar, idx, DEFAULT_AVATARS),
     source: r.source || 'TripAdvisor',
   }));
@@ -375,12 +386,14 @@ async function fetchAndNormalizeReviews() {
   finalReviews = finalReviews.map((rev, idx) => {
     const overrideKey = buildExternalReviewOverrideKey(rev.source, rev.name);
     const customPhoto = photoOverrides[overrideKey] || photoOverrides[String(rev.id)];
+    const fallbackList =
+      (rev.source || '').toLowerCase().includes('google') ? GOOGLE_CUSTOMER_PHOTOS : DEFAULT_CUSTOMER_PHOTOS;
     return {
       ...rev,
       overrideKey,
       imageUrl: customPhoto
-        ? resolveSafePhoto(customPhoto, idx, DEFAULT_CUSTOMER_PHOTOS)
-        : resolveSafePhoto(rev.imageUrl, idx, DEFAULT_CUSTOMER_PHOTOS),
+        ? resolveSafePhoto(customPhoto, idx, fallbackList)
+        : resolveSafePhoto(rev.imageUrl, idx, fallbackList),
     };
   });
 

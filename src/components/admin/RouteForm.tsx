@@ -503,6 +503,10 @@ export function RouteForm({ initialData, locations }: RouteFormProps) {
                 />
               </div>
             </div>
+
+            <div className="bg-amber-50/70 border border-amber-200 rounded-xl px-3.5 py-2.5 text-[11px] text-amber-900 font-semibold">
+              <strong>Business Sedan (Mercedes E-Class):</strong> Automatically matches the <strong>Economy Van (€{economyVanPriceEur})</strong> fare on all fixed transfers and services.
+            </div>
           </div>
 
           {/* Card 3: Dynamic Route FAQs */}
