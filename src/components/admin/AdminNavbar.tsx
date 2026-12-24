@@ -4,7 +4,6 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
-  ShieldCheck,
   LogOut,
   LayoutDashboard,
   Route as RouteIcon,
@@ -20,6 +19,7 @@ import {
   BookOpen,
   Menu,
   X,
+  ChevronRight,
 } from 'lucide-react';
 import { adminLogoutAction } from '@/lib/actions/auth';
 
@@ -96,14 +96,12 @@ export function AdminNavbar() {
     },
     {
       label: 'Route Fares & SEO',
-      shortLabel: 'Routes & SEO',
       href: '/ffs-portal-sec-99x/routes',
       exact: false,
       icon: RouteIcon,
     },
     {
       label: 'Location Hubs',
-      shortLabel: 'Locations',
       href: '/ffs-portal-sec-99x/locations',
       exact: false,
       icon: MapPin,
@@ -115,7 +113,7 @@ export function AdminNavbar() {
       icon: Star,
     },
     {
-      label: 'Blogs',
+      label: 'Blogs & Comments',
       href: '/ffs-portal-sec-99x/blogs',
       exact: false,
       icon: BookOpen,
@@ -128,7 +126,6 @@ export function AdminNavbar() {
     },
     {
       label: 'API & Settings',
-      shortLabel: 'Settings',
       href: '/ffs-portal-sec-99x/settings',
       exact: false,
       icon: Sliders,
@@ -142,74 +139,125 @@ export function AdminNavbar() {
     return pathname.startsWith(item.href);
   };
 
+  const activeItem = navItems.find(isActive) || navItems[0];
+
   return (
     <>
-      <header className="bg-white border-b border-[#E5D7BC] sticky top-0 z-40 shadow-xs">
-        <div className="max-w-[1440px] mx-auto px-3 sm:px-5 lg:px-6 h-16 flex items-center justify-between gap-3 xl:gap-4">
-          {/* Brand Logo - Fixed width, never truncates or collapses */}
+      {/* ===================================================================== */}
+      {/* DESKTOP LEFT SIDEBAR NAVIGATION (lg+) */}
+      {/* ===================================================================== */}
+      <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:shrink-0 lg:sticky lg:top-0 lg:h-screen bg-white border-r border-[#E5D7BC] shadow-xs z-40">
+        {/* Brand Logo Header */}
+        <div className="px-4 py-5 border-b border-[#E5D7BC] bg-[#FBF9F5]/60">
           <Link
             href="/ffs-portal-sec-99x"
-            className="flex items-center gap-2.5 sm:gap-3 group shrink-0 select-none py-1"
+            className="flex items-center gap-3 group select-none"
           >
-            <div className="w-9 h-9 shrink-0 rounded-xl bg-gold-600 flex items-center justify-center text-white font-bold text-lg shadow-md group-hover:scale-105 transition-transform">
+            <div className="w-10 h-10 shrink-0 rounded-xl bg-gradient-to-br from-[#D4AF37] to-[#B08B43] flex items-center justify-center text-white font-black text-lg shadow-md group-hover:scale-105 transition-transform">
               F
             </div>
-            <div className="shrink-0 leading-tight">
-              <span className="text-xs sm:text-sm font-bold text-navy-900 tracking-wider block font-serif whitespace-nowrap">
-                FRANCEGO BACK-OFFICE
+            <div className="min-w-0 leading-tight">
+              <span className="text-sm font-bold text-navy-900 tracking-wider block font-serif truncate">
+                FRANCEGO
               </span>
-              <span className="hidden sm:flex text-[10px] text-emerald-700 font-semibold items-center gap-1.5 whitespace-nowrap mt-0.5">
+              <span className="text-[10px] text-slate-500 font-bold tracking-wider uppercase block">
+                Back-Office Portal
+              </span>
+              <span className="flex text-[9px] text-emerald-700 font-bold items-center gap-1.5 mt-1">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse shrink-0" />
-                <span className="tracking-wide uppercase font-mono text-[9px] font-bold">Secure Admin Active</span>
+                <span className="tracking-wide uppercase font-mono">Secure Active</span>
+              </span>
+            </div>
+          </Link>
+        </div>
+
+        {/* Vertical Menu Links */}
+        <nav aria-label="Admin sidebar navigation" className="flex-1 overflow-y-auto px-3 py-4 space-y-1.5">
+          <div className="px-3 pb-1 text-[10px] font-black uppercase tracking-widest text-slate-400">
+            Management Menu
+          </div>
+
+          {navItems.map((item) => {
+            const active = isActive(item);
+            const Icon = item.icon;
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                aria-current={active ? 'page' : undefined}
+                className={`group px-3.5 py-2.5 rounded-xl border text-xs transition-all flex items-center justify-between gap-2.5 ${
+                  active
+                    ? 'bg-[#0B192C] text-white border-[#0B192C] shadow-md font-black ring-2 ring-[#D4AF37]/40'
+                    : 'text-slate-700 border-transparent hover:text-navy-900 hover:bg-[#F7F2E7]/80 font-bold'
+                }`}
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <Icon
+                    className={`w-4 h-4 shrink-0 transition-colors ${
+                      active ? 'text-[#D4AF37]' : 'text-slate-400 group-hover:text-gold-600'
+                    }`}
+                  />
+                  <span className="truncate">{item.label}</span>
+                </div>
+                {active && (
+                  <ChevronRight className="w-3.5 h-3.5 text-[#D4AF37] shrink-0" />
+                )}
+              </Link>
+            );
+          })}
+        </nav>
+
+        {/* Bottom Utility Actions (Always Visible) */}
+        <div className="p-3 border-t border-[#E5D7BC] bg-[#FBF9F5]/80 space-y-2">
+          <Link
+            href="/"
+            target="_blank"
+            title="View Public FranceGo Website"
+            className="w-full flex items-center justify-center gap-2 text-xs text-slate-700 hover:text-navy-900 font-bold px-3 py-2.5 rounded-xl bg-white border border-slate-200 hover:border-[#C5A059] transition-colors shadow-2xs"
+          >
+            <Home className="w-3.5 h-3.5 text-gold-600 shrink-0" />
+            <span>View Public Site</span>
+          </Link>
+
+          <form action={adminLogoutAction}>
+            <button
+              type="submit"
+              className="w-full px-3 py-2.5 rounded-xl bg-red-50 hover:bg-red-100 border border-red-200 text-red-600 text-xs font-bold transition-all flex items-center justify-center gap-2 cursor-pointer"
+            >
+              <LogOut className="w-3.5 h-3.5 shrink-0" />
+              <span>Logout</span>
+            </button>
+          </form>
+        </div>
+      </aside>
+
+      {/* ===================================================================== */}
+      {/* MOBILE & TABLET TOP BAR + DRAWER (< lg) */}
+      {/* ===================================================================== */}
+      <header className="lg:hidden bg-white border-b border-[#E5D7BC] sticky top-0 z-40 shadow-xs">
+        <div className="px-4 h-16 flex items-center justify-between gap-3">
+          <Link
+            href="/ffs-portal-sec-99x"
+            className="flex items-center gap-2.5 group shrink-0 select-none"
+          >
+            <div className="w-9 h-9 shrink-0 rounded-xl bg-gradient-to-br from-[#D4AF37] to-[#B08B43] flex items-center justify-center text-white font-bold text-lg shadow-md">
+              F
+            </div>
+            <div className="leading-tight">
+              <span className="text-xs font-bold text-navy-900 tracking-wider block font-serif">
+                FRANCEGO ADMIN
+              </span>
+              <span className="text-[10px] font-black text-gold-700 block">
+                {activeItem.label}
               </span>
             </div>
           </Link>
 
-          {/* Desktop Navigation Links */}
-          <nav className="hidden xl:flex items-center gap-1 2xl:gap-1.5 text-xs font-bold shrink-0">
-            {navItems.map((item) => {
-              const active = isActive(item);
-              const Icon = item.icon;
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  className={`px-2.5 2xl:px-3 py-1.5 2xl:py-2 rounded-xl border transition-all flex items-center gap-1.5 whitespace-nowrap ${
-                    active
-                      ? 'bg-[#F7F2E7] text-gold-800 border-[#E5D7BC] shadow-xs font-black'
-                      : 'text-slate-600 border-transparent hover:text-navy-900 hover:bg-slate-100/70'
-                  }`}
-                >
-                  <Icon className={`w-3.5 h-3.5 2xl:w-4 2xl:h-4 shrink-0 ${active ? 'text-gold-600' : 'text-slate-400'}`} />
-                  {item.shortLabel ? (
-                    <>
-                      <span className="hidden 2xl:inline">{item.label}</span>
-                      <span className="2xl:hidden">{item.shortLabel}</span>
-                    </>
-                  ) : (
-                    <span>{item.label}</span>
-                  )}
-                </Link>
-              );
-            })}
-          </nav>
-
-          {/* Right Actions + Mobile Toggle */}
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-            <Link
-              href="/"
-              target="_blank"
-              title="View Public FranceGo Website"
-              className="hidden sm:flex items-center gap-1.5 text-xs text-slate-600 hover:text-navy-900 font-bold px-2.5 py-1.5 rounded-xl hover:bg-slate-100 transition-colors whitespace-nowrap"
-            >
-              <Home className="w-3.5 h-3.5 shrink-0" />
-              <span>View Site</span>
-            </Link>
-
+          <div className="flex items-center gap-2 shrink-0">
             <form action={adminLogoutAction}>
               <button
                 type="submit"
-                className="px-2.5 sm:px-3 py-1.5 rounded-xl bg-red-50 hover:bg-red-100 border border-red-200 text-red-600 text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                className="px-2.5 py-2 rounded-xl bg-red-50 hover:bg-red-100 border border-red-200 text-red-600 text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer"
               >
                 <LogOut className="w-3.5 h-3.5 shrink-0" />
                 <span className="hidden sm:inline">Logout</span>
@@ -221,18 +269,18 @@ export function AdminNavbar() {
               onClick={() => setMobileMenuOpen((prev) => !prev)}
               aria-label={mobileMenuOpen ? 'Close admin navigation menu' : 'Open admin navigation menu'}
               aria-expanded={mobileMenuOpen}
-              className="xl:hidden p-2 rounded-xl border border-[#E5D7BC] bg-[#FBF9F5] hover:bg-[#F7F2E7] text-navy-900 transition-colors cursor-pointer"
+              className="p-2 rounded-xl border border-[#E5D7BC] bg-[#FBF9F5] hover:bg-[#F7F2E7] text-navy-900 transition-colors cursor-pointer"
             >
               {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
             </button>
           </div>
         </div>
 
-        {/* Mobile & Tablet Navigation Drawer */}
+        {/* Mobile Drawer */}
         {mobileMenuOpen && (
           <nav
             aria-label="Admin mobile navigation"
-            className="xl:hidden border-t border-[#E5D7BC] bg-white px-4 py-3 space-y-1.5 shadow-lg animate-in fade-in duration-150"
+            className="border-t border-[#E5D7BC] bg-white px-4 py-3 space-y-1.5 shadow-lg animate-in fade-in duration-150"
           >
             {navItems.map((item) => {
               const active = isActive(item);
@@ -241,27 +289,31 @@ export function AdminNavbar() {
                 <Link
                   key={item.href}
                   href={item.href}
+                  aria-current={active ? 'page' : undefined}
                   onClick={() => setMobileMenuOpen(false)}
-                  className={`px-3.5 py-2.5 rounded-xl border text-xs font-bold transition-all flex items-center gap-2.5 ${
+                  className={`px-3.5 py-2.5 rounded-xl border text-xs transition-all flex items-center justify-between gap-2.5 ${
                     active
-                      ? 'bg-[#F7F2E7] text-gold-800 border-[#E5D7BC] shadow-xs font-black'
-                      : 'text-slate-700 border-transparent hover:bg-slate-50'
+                      ? 'bg-[#0B192C] text-white border-[#0B192C] shadow-xs font-black'
+                      : 'text-slate-700 border-transparent hover:bg-slate-50 font-bold'
                   }`}
                 >
-                  <Icon className={`w-4 h-4 ${active ? 'text-gold-600' : 'text-slate-400'}`} />
-                  <span>{item.label}</span>
+                  <div className="flex items-center gap-2.5">
+                    <Icon className={`w-4 h-4 ${active ? 'text-[#D4AF37]' : 'text-slate-400'}`} />
+                    <span>{item.label}</span>
+                  </div>
+                  {active && <ChevronRight className="w-3.5 h-3.5 text-[#D4AF37]" />}
                 </Link>
               );
             })}
 
-            <div className="pt-2 mt-2 border-t border-slate-100 flex items-center justify-between gap-2 sm:hidden">
+            <div className="pt-2 mt-2 border-t border-slate-100">
               <Link
                 href="/"
                 target="_blank"
                 onClick={() => setMobileMenuOpen(false)}
-                className="flex-1 flex items-center justify-center gap-1.5 text-xs text-slate-700 font-bold px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 transition-colors"
+                className="w-full flex items-center justify-center gap-1.5 text-xs text-slate-700 font-bold px-3 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 transition-colors"
               >
-                <Home className="w-3.5 h-3.5" />
+                <Home className="w-3.5 h-3.5 text-gold-600" />
                 <span>View Public Website</span>
               </Link>
             </div>
