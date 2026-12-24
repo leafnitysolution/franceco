@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getSetting, getPricingSettings, PricingEngineSettings } from '@/lib/settings';
 import { db } from '@/lib/db';
 import { findZoneRoute, detectZone } from '@/lib/zoneResolver';
+import { getClientIpFromHeaders } from '@/lib/rateLimit';
 
 interface RouteCacheEntry {
   distanceKm: number;
@@ -24,7 +25,7 @@ interface RouteCacheEntry {
 // Prevents duplicate Google API calls and slashes billing costs to €0 for repeated routes.
 const routeCache = new Map<string, RouteCacheEntry>();
 
-// In-Memory Rate Limiting: Max 20 distance queries per minute per IP
+// In-Memory Rate Limiting: Max 30 uncached distance queries per minute per IP
 const ipRateLimit = new Map<string, { count: number; resetAt: number }>();
 
 function checkRateLimit(ip: string): boolean {
@@ -34,7 +35,7 @@ function checkRateLimit(ip: string): boolean {
     ipRateLimit.set(ip, { count: 1, resetAt: now + 60_000 });
     return true;
   }
-  if (entry.count >= 20) {
+  if (entry.count >= 30) {
     return false;
   }
   entry.count += 1;
@@ -77,18 +78,6 @@ function calculateDynamicTierPrices(
 
 export async function POST(req: NextRequest) {
   try {
-    const ip =
-      req.headers.get('x-forwarded-for')?.split(',')[0].trim() ||
-      req.headers.get('x-real-ip') ||
-      'anonymous-ip';
-
-    if (!checkRateLimit(ip)) {
-      return NextResponse.json(
-        { error: 'Too many requests. Please wait a moment.' },
-        { status: 429 }
-      );
-    }
-
     const body = await req.json();
     const origin = (body.origin || '').trim();
     const destination = (body.destination || '').trim();
@@ -102,7 +91,7 @@ export async function POST(req: NextRequest) {
 
     const cacheKey = `${origin.toLowerCase()}:::${destination.toLowerCase()}`;
 
-    // 1. Check in-memory cache first (7 days TTL)
+    // 1. Serve cached route pricing immediately (€0 cost) before counting IP rate limits
     const cached = routeCache.get(cacheKey);
     const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
     if (cached && Date.now() - cached.cachedAt < SEVEN_DAYS_MS) {
@@ -117,6 +106,16 @@ export async function POST(req: NextRequest) {
         destinationAddress: cached.destinationAddress,
         cached: true,
       });
+    }
+
+    // 2. Enforce per-IP rate limit only on uncached route lookups
+    const ip = getClientIpFromHeaders(req.headers);
+
+    if (!checkRateLimit(ip)) {
+      return NextResponse.json(
+        { error: 'Too many requests. Please wait a moment.' },
+        { status: 429 }
+      );
     }
 
     // Dynamic API key resolution: Admin Panel DB -> .env -> Verified Default

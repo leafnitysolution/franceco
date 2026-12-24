@@ -11,7 +11,7 @@ import {
 } from '@/lib/couponsShared';
 import { revalidatePath } from 'next/cache';
 import { headers } from 'next/headers';
-import { consumeRateLimit } from '@/lib/rateLimit';
+import { consumeRateLimit, getClientIpFromHeaders } from '@/lib/rateLimit';
 import { logError } from '@/lib/logger';
 
 const createCouponSchema = z
@@ -57,10 +57,7 @@ export type CreateCouponInput = z.input<typeof createCouponSchema>;
 export async function validateCouponAction(rawCode: string, subtotalEur: number) {
   try {
     const reqHeaders = await headers();
-    const clientIp =
-      reqHeaders.get('x-forwarded-for')?.split(',')[0]?.trim() ||
-      reqHeaders.get('x-real-ip') ||
-      'unknown';
+    const clientIp = getClientIpFromHeaders(reqHeaders);
 
     if (!consumeRateLimit(`coupon-validate:${clientIp}`, 30, 10 * 60 * 1000)) {
       return {

@@ -3,6 +3,7 @@
 import { verifyAdminCredentials, setAdminSessionCookie, clearAdminSessionCookie } from '@/lib/auth';
 import { redirect } from 'next/navigation';
 import { headers } from 'next/headers';
+import { getClientIpFromHeaders } from '@/lib/rateLimit';
 
 // In-memory brute-force protection (5 failed attempts per 15 minutes)
 const loginAttemptMap = new Map<string, { count: number; firstAttemptTime: number }>();
@@ -47,10 +48,7 @@ function clearFailedAttempts(ip: string) {
 
 export async function adminLoginAction(prevState: any, formData: FormData) {
   const headersList = await headers();
-  const clientIp =
-    headersList.get('x-forwarded-for')?.split(',')[0]?.trim() ||
-    headersList.get('x-real-ip') ||
-    '127.0.0.1';
+  const clientIp = getClientIpFromHeaders(headersList);
 
   // 1. Check Brute-Force Rate Limiter
   const rateLimitStatus = checkRateLimit(clientIp);

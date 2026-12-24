@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { getAdminSession } from '@/lib/auth';
+import { getClientIpFromHeaders } from '@/lib/rateLimit';
 
 const contactRateLimitMap = new Map<string, number[]>();
 const CONTACT_WINDOW_MS = 60 * 60 * 1000; // 1 hour
@@ -23,10 +24,7 @@ function isContactRateLimited(ip: string): boolean {
 
 export async function POST(req: NextRequest) {
   try {
-    const clientIp =
-      req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
-      req.headers.get('x-real-ip') ||
-      '127.0.0.1';
+    const clientIp = getClientIpFromHeaders(req.headers);
 
     if (isContactRateLimited(clientIp)) {
       return NextResponse.json(

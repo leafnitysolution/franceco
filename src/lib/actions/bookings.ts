@@ -12,31 +12,43 @@ import { getBookingAddons, calculateAddonsTotal } from '@/lib/addons';
 import { getPricingSettings } from '@/lib/settings';
 import { evaluateCoupon, normalizeCouponCode, CouponItem } from '@/lib/couponsShared';
 import { logError } from '@/lib/logger';
+import {
+  getClientIpFromHeaders,
+  isRateLimitExceeded,
+  recordRateLimitHit,
+} from '@/lib/rateLimit';
 
-// Simple In-Memory Sliding Window Rate Limiter (10 successful bookings per hour per IP)
-const rateLimitMap = new Map<string, number[]>();
-const RATE_LIMIT_WINDOW_MS = 60 * 60 * 1000; // 1 hour
-const MAX_BOOKINGS_PER_WINDOW = 10;
+// Sliding-window booking protection (1 hour):
+// - Up to 5 bookings/hour per (IP + email) so a single user/bot cannot spam
+// - Up to 50 bookings/hour per IP so 20+ colleagues on shared office/hotel Wi-Fi can book cleanly
+const RATE_LIMIT_WINDOW_MS = 60 * 60 * 1000;
+const MAX_BOOKINGS_PER_IDENTITY = 5;
+const MAX_BOOKINGS_PER_SHARED_IP = 50;
 
-function isRateLimited(ip: string): boolean {
-  const now = Date.now();
-  const timestamps = rateLimitMap.get(ip) || [];
-
-  // Filter timestamps within the 1-hour window (check-only; failed attempts are not penalized)
-  const validTimestamps = timestamps.filter((t) => now - t < RATE_LIMIT_WINDOW_MS);
-  if (validTimestamps.length !== timestamps.length) {
-    rateLimitMap.set(ip, validTimestamps);
-  }
-
-  return validTimestamps.length >= MAX_BOOKINGS_PER_WINDOW;
+function normalizeEmailKey(rawEmail?: string): string {
+  return String(rawEmail || '').trim().toLowerCase();
 }
 
-function recordBookingAttempt(ip: string): void {
-  const now = Date.now();
-  const timestamps = rateLimitMap.get(ip) || [];
-  const validTimestamps = timestamps.filter((t) => now - t < RATE_LIMIT_WINDOW_MS);
-  validTimestamps.push(now);
-  rateLimitMap.set(ip, validTimestamps);
+function isBookingRateLimited(ip: string, email?: string): boolean {
+  if (isRateLimitExceeded(`booking:ip:${ip}`, MAX_BOOKINGS_PER_SHARED_IP, RATE_LIMIT_WINDOW_MS)) {
+    return true;
+  }
+  const emailKey = normalizeEmailKey(email);
+  if (
+    emailKey &&
+    isRateLimitExceeded(`booking:id:${ip}:${emailKey}`, MAX_BOOKINGS_PER_IDENTITY, RATE_LIMIT_WINDOW_MS)
+  ) {
+    return true;
+  }
+  return false;
+}
+
+function recordBookingAttempt(ip: string, email?: string): void {
+  recordRateLimitHit(`booking:ip:${ip}`, RATE_LIMIT_WINDOW_MS);
+  const emailKey = normalizeEmailKey(email);
+  if (emailKey) {
+    recordRateLimitHit(`booking:id:${ip}:${emailKey}`, RATE_LIMIT_WINDOW_MS);
+  }
 }
 
 export async function createBookingAction(formData: BookingFormValues) {
@@ -54,15 +66,11 @@ export async function createBookingAction(formData: BookingFormValues) {
       };
     }
 
-    // 2. IP Rate Limiting Check
+    // 2. IP + Email Rate Limiting Check
     const headersList = await headers();
-    const clientIp =
-      headersList.get('cf-connecting-ip')?.trim() ||
-      headersList.get('x-forwarded-for')?.split(',')[0]?.trim() ||
-      headersList.get('x-real-ip')?.trim() ||
-      '127.0.0.1';
+    const clientIp = getClientIpFromHeaders(headersList);
 
-    if (isRateLimited(clientIp)) {
+    if (isBookingRateLimited(clientIp, formData.customerEmail)) {
       return {
         success: false,
         error: 'Too many booking attempts from your connection. Please wait an hour before submitting again.',
@@ -325,8 +333,8 @@ export async function createBookingAction(formData: BookingFormValues) {
       };
     }
 
-    // Record successful booking against IP rate limiter (failed attempts are never penalized)
-    recordBookingAttempt(clientIp);
+    // Record successful booking against IP & identity rate limiter (failed attempts are never penalized)
+    recordBookingAttempt(clientIp, validated.customerEmail);
 
     // 7. Send Dual Email Notifications safely
     try {

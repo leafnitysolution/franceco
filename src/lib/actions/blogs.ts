@@ -19,6 +19,7 @@ import {
   slugifyBlogTitle,
 } from '@/lib/blogsShared';
 import { sanitizeBlogHtml, stripBlogHtmlToText } from '@/lib/blogSanitizer';
+import { getClientIpFromHeaders } from '@/lib/rateLimit';
 
 // Simple IP Rate Limiter for public blog comments (5 comments / 15 mins)
 const commentRateMap = new Map<string, number[]>();
@@ -92,11 +93,7 @@ export async function submitBlogCommentAction(input: z.input<typeof publicCommen
     }
 
     const headersList = await headers();
-    const clientIp =
-      headersList.get('cf-connecting-ip')?.trim() ||
-      headersList.get('x-forwarded-for')?.split(',')[0]?.trim() ||
-      headersList.get('x-real-ip')?.trim() ||
-      '127.0.0.1';
+    const clientIp = getClientIpFromHeaders(headersList);
 
     if (isCommentRateLimited(clientIp)) {
       return {

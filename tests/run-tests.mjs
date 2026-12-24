@@ -193,7 +193,7 @@ test('Analytics tag extractors accept raw IDs and full HTML snippets safely', ()
   assert.equal(cfg.googleSearchConsoleToken, 'abcDEF_12345-xyz');
 });
 
-test('Rate limiter blocks after max requests and isolates keys', () => {
+test('Rate limiter blocks after max requests, prioritizes cf-connecting-ip, and supports shared office Wi-Fi', () => {
   const keyA = `test-ip-a-${Date.now()}`;
   const keyB = `test-ip-b-${Date.now()}`;
 
@@ -201,6 +201,31 @@ test('Rate limiter blocks after max requests and isolates keys', () => {
   assert.equal(rateLimit.consumeRateLimit(keyA, 2, 60_000), true);
   assert.equal(rateLimit.consumeRateLimit(keyA, 2, 60_000), false);
   assert.equal(rateLimit.consumeRateLimit(keyB, 2, 60_000), true);
+
+  // cf-connecting-ip takes priority over x-forwarded-for and x-real-ip
+  const mockHeaders = new Map([
+    ['cf-connecting-ip', '203.0.113.45'],
+    ['x-forwarded-for', '172.68.12.150, 10.0.0.1'],
+    ['x-real-ip', '172.68.12.150'],
+  ]);
+  assert.equal(rateLimit.getClientIpFromHeaders(mockHeaders), '203.0.113.45');
+
+  // Shared office scenario: 20 colleagues on 1 IP with distinct emails pass,
+  // while 6th booking from the same (IP + email) is blocked
+  const officeIp = `203.0.113.${Date.now() % 200}`;
+  const ipKey = `test-office-ip:${officeIp}`;
+  for (let i = 1; i <= 20; i++) {
+    const idKey = `test-office-id:${officeIp}:member${i}@company.com`;
+    assert.equal(rateLimit.isRateLimitExceeded(ipKey, 50, 3_600_000), false);
+    assert.equal(rateLimit.isRateLimitExceeded(idKey, 5, 3_600_000), false);
+    rateLimit.recordRateLimitHit(ipKey, 3_600_000);
+    rateLimit.recordRateLimitHit(idKey, 3_600_000);
+  }
+  const repeatKey = `test-office-id:${officeIp}:member1@company.com`;
+  for (let i = 0; i < 4; i++) {
+    rateLimit.recordRateLimitHit(repeatKey, 3_600_000);
+  }
+  assert.equal(rateLimit.isRateLimitExceeded(repeatKey, 5, 3_600_000), true);
 });
 
 test('Structured logger writes valid single-line JSON', () => {

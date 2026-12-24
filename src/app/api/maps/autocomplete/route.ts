@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSetting } from '@/lib/settings';
 import { logWarn } from '@/lib/logger';
+import { getClientIpFromHeaders } from '@/lib/rateLimit';
 
 interface AutocompletePrediction {
   placeId: string;
@@ -37,18 +38,6 @@ function checkRateLimit(ip: string): boolean {
 
 export async function GET(req: NextRequest) {
   try {
-    const ip =
-      req.headers.get('x-forwarded-for')?.split(',')[0].trim() ||
-      req.headers.get('x-real-ip') ||
-      'anonymous-ip';
-
-    if (!checkRateLimit(ip)) {
-      return NextResponse.json(
-        { error: 'Too many requests. Please wait a moment.' },
-        { status: 429 }
-      );
-    }
-
     const { searchParams } = new URL(req.url);
     const input = (searchParams.get('input') || '').trim();
     const sessionToken = searchParams.get('sessionToken') || '';
@@ -59,7 +48,7 @@ export async function GET(req: NextRequest) {
 
     const cacheKey = input.toLowerCase();
 
-    // 1. Check in-memory cache first (24 hours TTL)
+    // 1. Serve cached predictions immediately (€0 cost) before counting IP rate limits
     const cached = searchCache.get(cacheKey);
     const TWENTY_FOUR_HOURS_MS = 24 * 60 * 60 * 1000;
     if (cached && Date.now() - cached.cachedAt < TWENTY_FOUR_HOURS_MS) {
@@ -67,6 +56,16 @@ export async function GET(req: NextRequest) {
         predictions: cached.predictions,
         cached: true,
       });
+    }
+
+    // 2. Enforce per-IP rate limit only when we need a live Google Places request
+    const ip = getClientIpFromHeaders(req.headers);
+
+    if (!checkRateLimit(ip)) {
+      return NextResponse.json(
+        { error: 'Too many requests. Please wait a moment.' },
+        { status: 429 }
+      );
     }
 
     // Dynamic API key resolution: Admin Panel DB -> .env -> Verified Default
