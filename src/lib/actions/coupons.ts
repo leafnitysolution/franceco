@@ -2,9 +2,9 @@
 
 import { z } from 'zod';
 import { getAdminSession } from '@/lib/auth';
-import { getCoupons, saveCoupons } from '@/lib/coupons';
+import { db } from '@/lib/db';
+import { getCoupons, getCouponByCode } from '@/lib/coupons';
 import {
-  CouponItem,
   evaluateCoupon,
   formatCouponDiscountLabel,
   normalizeCouponCode,
@@ -58,8 +58,7 @@ export async function validateCouponAction(rawCode: string, subtotalEur: number)
       return { success: false, valid: false, error: 'Please enter a coupon code.' };
     }
 
-    const coupons = await getCoupons();
-    const matched = coupons.find((c) => c.code === cleanCode);
+    const matched = await getCouponByCode(cleanCode);
     const evaluation = evaluateCoupon(matched, subtotalEur);
 
     if (!evaluation.valid || !evaluation.coupon) {
@@ -112,33 +111,39 @@ export async function adminCreateCouponAction(input: CreateCouponInput) {
   const code = normalizeCouponCode(data.code);
 
   try {
-    const existing = await getCoupons();
-    if (existing.some((c) => c.code === code)) {
+    const existing = await db.coupon.findUnique({ where: { code } });
+    if (existing) {
       return {
         success: false,
         error: `A coupon with code "${code}" already exists.`,
       };
     }
 
-    const newCoupon: CouponItem = {
-      id: `cpn_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
-      code,
-      description: data.description || '',
-      discountType: data.discountType,
-      discountValue: Math.round(data.discountValue * 100) / 100,
-      minOrderEur: Math.round((data.minOrderEur || 0) * 100) / 100,
-      maxUses: data.maxUses ?? null,
-      usedCount: 0,
-      expiresAt: data.expiresAt ?? null,
-      isActive: true,
-      createdAt: new Date().toISOString(),
-    };
+    const created = await db.coupon.create({
+      data: {
+        code,
+        description: data.description || '',
+        discountType: data.discountType,
+        discountValue: Math.round(data.discountValue * 100) / 100,
+        minOrderEur: Math.round((data.minOrderEur || 0) * 100) / 100,
+        maxUses: data.maxUses ?? null,
+        usedCount: 0,
+        expiresAt: data.expiresAt ?? null,
+        isActive: true,
+      },
+    });
 
-    const updated = [newCoupon, ...existing];
-    await saveCoupons(updated);
-
+    const coupons = await getCoupons();
     revalidatePath('/ffs-portal-sec-99x/coupons');
-    return { success: true, coupon: newCoupon, coupons: updated };
+    return {
+      success: true,
+      coupon: {
+        ...created,
+        discountType: created.discountType === 'FIXED' ? ('FIXED' as const) : ('PERCENTAGE' as const),
+        createdAt: created.createdAt.toISOString(),
+      },
+      coupons,
+    };
   } catch (err: any) {
     console.error('adminCreateCouponAction error:', err);
     return { success: false, error: err?.message || 'Failed to create coupon.' };
@@ -152,19 +157,19 @@ export async function adminToggleCouponPauseAction(couponId: string) {
   }
 
   try {
-    const existing = await getCoupons();
-    const target = existing.find((c) => c.id === couponId);
+    const target = await db.coupon.findUnique({ where: { id: couponId } });
     if (!target) {
       return { success: false, error: 'Coupon not found.' };
     }
 
-    const updated = existing.map((c) =>
-      c.id === couponId ? { ...c, isActive: !c.isActive } : c
-    );
-    await saveCoupons(updated);
+    await db.coupon.update({
+      where: { id: couponId },
+      data: { isActive: !target.isActive },
+    });
 
+    const coupons = await getCoupons();
     revalidatePath('/ffs-portal-sec-99x/coupons');
-    return { success: true, coupons: updated };
+    return { success: true, coupons };
   } catch (err: any) {
     console.error('adminToggleCouponPauseAction error:', err);
     return { success: false, error: err?.message || 'Failed to update coupon status.' };
@@ -178,12 +183,11 @@ export async function adminDeleteCouponAction(couponId: string) {
   }
 
   try {
-    const existing = await getCoupons();
-    const updated = existing.filter((c) => c.id !== couponId);
-    await saveCoupons(updated);
+    await db.coupon.delete({ where: { id: couponId } });
 
+    const coupons = await getCoupons();
     revalidatePath('/ffs-portal-sec-99x/coupons');
-    return { success: true, coupons: updated };
+    return { success: true, coupons };
   } catch (err: any) {
     console.error('adminDeleteCouponAction error:', err);
     return { success: false, error: err?.message || 'Failed to delete coupon.' };

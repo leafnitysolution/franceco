@@ -9,9 +9,8 @@ import { getAdminSession } from '@/lib/auth';
 import { findZoneRoute } from '@/lib/zoneResolver';
 import { headers } from 'next/headers';
 import { getBookingAddons, calculateAddonsTotal } from '@/lib/addons';
-import { getPricingSettings, invalidateSettingsCache } from '@/lib/settings';
-import { COUPONS_SETTING_KEY } from '@/lib/coupons';
-import { evaluateCoupon, normalizeCouponCode, parseCouponsJson } from '@/lib/couponsShared';
+import { getPricingSettings } from '@/lib/settings';
+import { evaluateCoupon, normalizeCouponCode, CouponItem } from '@/lib/couponsShared';
 
 // Simple In-Memory Sliding Window Rate Limiter (10 successful bookings per hour per IP)
 const rateLimitMap = new Map<string, number[]>();
@@ -231,24 +230,44 @@ export async function createBookingAction(formData: BookingFormValues) {
       let consolidatedNotes = baseNotes;
 
       if (requestedCouponCode) {
-        let rawCouponsValue: string | null = null;
-        try {
-          const lockedRows = await tx.$queryRawUnsafe<Array<{ value: string }>>(
-            `SELECT "value" FROM "SystemSetting" WHERE "key" = $1 FOR UPDATE`,
-            COUPONS_SETTING_KEY
-          );
-          rawCouponsValue = lockedRows[0]?.value ?? null;
-        } catch {
-          const row = await tx.systemSetting.findUnique({
-            where: { key: COUPONS_SETTING_KEY },
-            select: { value: true },
-          });
-          rawCouponsValue = row?.value ?? null;
+        let lockedCoupon: CouponItem | null = null;
+        const lockedRows = await tx.$queryRawUnsafe<
+          Array<{
+            id: string;
+            code: string;
+            description: string;
+            discountType: string;
+            discountValue: number;
+            minOrderEur: number;
+            maxUses: number | null;
+            usedCount: number;
+            expiresAt: string | null;
+            isActive: boolean;
+            createdAt: Date;
+          }>
+        >(
+          `SELECT "id", "code", "description", "discountType", "discountValue", "minOrderEur", "maxUses", "usedCount", "expiresAt", "isActive", "createdAt" FROM "Coupon" WHERE "code" = $1 FOR UPDATE`,
+          requestedCouponCode
+        );
+
+        const row = lockedRows[0];
+        if (row) {
+          lockedCoupon = {
+            id: row.id,
+            code: row.code,
+            description: row.description || '',
+            discountType: row.discountType === 'FIXED' ? 'FIXED' : 'PERCENTAGE',
+            discountValue: row.discountValue,
+            minOrderEur: row.minOrderEur,
+            maxUses: row.maxUses ?? null,
+            usedCount: row.usedCount,
+            expiresAt: row.expiresAt ?? null,
+            isActive: row.isActive,
+            createdAt: new Date(row.createdAt).toISOString(),
+          };
         }
 
-        const coupons = parseCouponsJson(rawCouponsValue);
-        const matchedCoupon = coupons.find((c) => c.code === requestedCouponCode);
-        const couponEvaluation = evaluateCoupon(matchedCoupon, subtotalBeforeDiscountEur);
+        const couponEvaluation = evaluateCoupon(lockedCoupon, subtotalBeforeDiscountEur);
 
         if (!couponEvaluation.valid || !couponEvaluation.coupon) {
           appliedCouponInvalidError = couponEvaluation.error || 'Invalid coupon code.';
@@ -257,17 +276,10 @@ export async function createBookingAction(formData: BookingFormValues) {
 
         finalTotalFareEur = couponEvaluation.finalTotalEur;
 
-        const updatedCoupons = coupons.map((c) =>
-          c.id === couponEvaluation.coupon!.id
-            ? { ...c, usedCount: (c.usedCount || 0) + 1 }
-            : c
-        );
-
-        await tx.systemSetting.update({
-          where: { key: COUPONS_SETTING_KEY },
-          data: { value: JSON.stringify(updatedCoupons) },
+        await tx.coupon.update({
+          where: { id: couponEvaluation.coupon.id },
+          data: { usedCount: { increment: 1 } },
         });
-        invalidateSettingsCache(COUPONS_SETTING_KEY);
 
         const couponSummary = `[COUPON APPLIED]\n• Code: ${couponEvaluation.coupon.code} (${couponEvaluation.label} | -€${couponEvaluation.discountAmountEur.toFixed(2)})`;
         consolidatedNotes = consolidatedNotes

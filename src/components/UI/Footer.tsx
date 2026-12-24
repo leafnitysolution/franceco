@@ -270,6 +270,11 @@ export function Footer({ routes }: FooterProps) {
                 </Link>
               </li>
               <li>
+                <Link href="/blog" className="hover:text-gold-400 transition-colors">
+                  Travel Blog
+                </Link>
+              </li>
+              <li>
                 <Link href="/contact-us" className="hover:text-gold-400 transition-colors">
                   {t('contactUs')}
                 </Link>

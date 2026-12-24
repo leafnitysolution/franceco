@@ -1,5 +1,6 @@
 import type { MetadataRoute } from 'next';
 import { getPublicRoutes } from '@/lib/publicData';
+import { getPublicBlogPosts } from '@/lib/blogs';
 
 const BASE_URL = (process.env.NEXT_PUBLIC_SITE_URL || 'https://francegotransfers.io').replace(/\/$/, '');
 
@@ -13,6 +14,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${BASE_URL}/book`, lastModified: now, changeFrequency: 'weekly', priority: 0.9 },
     { url: `${BASE_URL}/our-rates`, lastModified: now, changeFrequency: 'weekly', priority: 0.9 },
     { url: `${BASE_URL}/reviews`, lastModified: now, changeFrequency: 'weekly', priority: 0.8 },
+    { url: `${BASE_URL}/blog`, lastModified: now, changeFrequency: 'daily', priority: 0.85 },
     { url: `${BASE_URL}/about-us`, lastModified: now, changeFrequency: 'monthly', priority: 0.7 },
     { url: `${BASE_URL}/contact-us`, lastModified: now, changeFrequency: 'monthly', priority: 0.7 },
     { url: `${BASE_URL}/faqs`, lastModified: now, changeFrequency: 'monthly', priority: 0.7 },
@@ -40,5 +42,18 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     console.warn('Sitemap route lookup failed:', err);
   }
 
-  return [...staticPages, ...routeEntries];
+  let blogEntries: MetadataRoute.Sitemap = [];
+  try {
+    const posts = await getPublicBlogPosts();
+    blogEntries = posts.map((p) => ({
+      url: `${BASE_URL}/blog/${p.slug}`,
+      lastModified: p.publishedAt ? new Date(p.publishedAt) : now,
+      changeFrequency: 'weekly' as const,
+      priority: 0.75,
+    }));
+  } catch (err) {
+    console.warn('Sitemap blog lookup failed:', err);
+  }
+
+  return [...staticPages, ...routeEntries, ...blogEntries];
 }

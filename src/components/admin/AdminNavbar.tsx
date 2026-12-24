@@ -17,6 +17,7 @@ import {
   Mail,
   Sliders,
   Ticket,
+  BookOpen,
   Menu,
   X,
 } from 'lucide-react';
@@ -112,6 +113,12 @@ export function AdminNavbar() {
       href: '/ffs-portal-sec-99x/reviews',
       exact: false,
       icon: Star,
+    },
+    {
+      label: 'Blogs',
+      href: '/ffs-portal-sec-99x/blogs',
+      exact: false,
+      icon: BookOpen,
     },
     {
       label: 'Coupons',

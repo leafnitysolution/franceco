@@ -44,8 +44,15 @@ scratch/
 # User uploads (preserved across git pulls)
 public/uploads/*
 !public/uploads/.gitkeep
+!public/uploads/routes/
+public/uploads/routes/*
 !public/uploads/routes/.gitkeep
+!public/uploads/reviews/
+public/uploads/reviews/*
 !public/uploads/reviews/.gitkeep
+!public/uploads/blogs/
+public/uploads/blogs/*
+!public/uploads/blogs/.gitkeep
 
 # Python & Document Generators (offline utilities, excluded from git/server)
 __pycache__/

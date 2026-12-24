@@ -30,7 +30,7 @@ export function Header({ routes }: HeaderProps) {
   const isParisTransfersActive = pathname.startsWith('/transfers') && !pathname.includes('disneyland');
   const isDisneyTransfersActive = pathname.includes('disneyland');
   const isToursActive = pathname.startsWith('/tours');
-  const isMoreActive = ['/about-us', '/contact-us', '/reviews', '/faqs'].includes(pathname);
+  const isMoreActive = ['/about-us', '/contact-us', '/reviews', '/faqs'].includes(pathname) || pathname.startsWith('/blog');
 
   const hasDynamicRoutes = Boolean(routes && routes.length > 0);
 
@@ -353,6 +353,11 @@ export function Header({ routes }: HeaderProps) {
                       </Link>
                     </li>
                     <li>
+                      <Link href="/blog" className="hover:text-[#C5A059] font-bold hover:translate-x-1 transition-all duration-150 block py-1">
+                        Travel Blog
+                      </Link>
+                    </li>
+                    <li>
                       <Link href="/contact-us" className="hover:text-[#C5A059] hover:translate-x-1 transition-all duration-150 block py-1">
                         {t('contactUs')}
                       </Link>
@@ -565,6 +570,13 @@ export function Header({ routes }: HeaderProps) {
                 className="block text-xs font-black text-[#C5A059] py-1"
               >
                 {t('reviews')}
+              </Link>
+              <Link
+                href="/blog"
+                onClick={() => setMobileMenuOpen(false)}
+                className="block text-xs font-bold text-slate-800 py-1"
+              >
+                Travel Blog
               </Link>
               <Link
                 href="/about-us"

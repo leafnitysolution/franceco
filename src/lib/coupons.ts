@@ -1,44 +1,62 @@
 import { db } from './db';
-import { invalidateSettingsCache } from './settings';
-import { CouponItem, parseCouponsJson } from './couponsShared';
+import { CouponItem, CouponDiscountType, normalizeCouponCode } from './couponsShared';
 
-export const COUPONS_SETTING_KEY = 'BOOKING_COUPONS';
+function mapDbCoupon(row: {
+  id: string;
+  code: string;
+  description: string;
+  discountType: string;
+  discountValue: number;
+  minOrderEur: number;
+  maxUses: number | null;
+  usedCount: number;
+  expiresAt: string | null;
+  isActive: boolean;
+  createdAt: Date;
+}): CouponItem {
+  return {
+    id: row.id,
+    code: row.code,
+    description: row.description || '',
+    discountType: (row.discountType === 'FIXED' ? 'FIXED' : 'PERCENTAGE') as CouponDiscountType,
+    discountValue: row.discountValue,
+    minOrderEur: row.minOrderEur,
+    maxUses: row.maxUses ?? null,
+    usedCount: row.usedCount,
+    expiresAt: row.expiresAt ?? null,
+    isActive: row.isActive,
+    createdAt: row.createdAt.toISOString(),
+  };
+}
 
 /**
- * Reads all configured coupons from existing SystemSetting storage.
- * Does not execute any automatic schema/table DDL so manual database workflows stay untouched.
+ * Fetches all coupons from the dedicated Coupon table ordered newest-first.
  */
 export async function getCoupons(): Promise<CouponItem[]> {
   try {
-    const record = await db.systemSetting.findUnique({
-      where: { key: COUPONS_SETTING_KEY },
-      select: { value: true },
+    const rows = await db.coupon.findMany({
+      orderBy: { createdAt: 'desc' },
     });
-    return parseCouponsJson(record?.value);
+    return rows.map(mapDbCoupon);
   } catch (err) {
-    console.warn('[COUPONS] Failed to read BOOKING_COUPONS from SystemSetting:', err);
+    console.warn('[COUPONS] Failed to query Coupon table:', err);
     return [];
   }
 }
 
 /**
- * Saves coupon list into existing SystemSetting storage.
+ * Looks up a single coupon by normalized code from the dedicated Coupon table.
  */
-export async function saveCoupons(coupons: CouponItem[]): Promise<void> {
-  const serialized = JSON.stringify(coupons);
-  await db.systemSetting.upsert({
-    where: { key: COUPONS_SETTING_KEY },
-    update: {
-      value: serialized,
-    },
-    create: {
-      id: `setting_${COUPONS_SETTING_KEY.toLowerCase()}`,
-      key: COUPONS_SETTING_KEY,
-      value: serialized,
-      group: 'PRICING',
-      label: 'Booking Promo Coupons',
-      isSecret: false,
-    },
-  });
-  invalidateSettingsCache(COUPONS_SETTING_KEY);
+export async function getCouponByCode(rawCode: string): Promise<CouponItem | null> {
+  const code = normalizeCouponCode(rawCode);
+  if (!code) return null;
+  try {
+    const row = await db.coupon.findUnique({
+      where: { code },
+    });
+    return row ? mapDbCoupon(row) : null;
+  } catch (err) {
+    console.warn('[COUPONS] Failed to look up coupon code:', err);
+    return null;
+  }
 }

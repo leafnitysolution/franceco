@@ -134,3 +134,56 @@ model SystemSetting {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 }
+
+model Coupon {
+  id            String   @id @default(cuid())
+  code          String   @unique
+  description   String   @default("")
+  discountType  String   @default("PERCENTAGE") // PERCENTAGE, FIXED
+  discountValue Float
+  minOrderEur   Float    @default(0)
+  maxUses       Int?
+  usedCount     Int      @default(0)
+  expiresAt     String?  // YYYY-MM-DD or null
+  isActive      Boolean  @default(true) // false = paused
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+model BlogPost {
+  id              String        @id @default(cuid())
+  slug            String        @unique
+  title           String
+  category        String        @default("Disneyland Paris")
+  excerpt         String
+  content         String        @db.Text
+  coverImageUrl   String?
+  mediaItems      String        @default("[]") @db.Text
+  authorName      String        @default("FranceGo Editorial")
+  isPublished     Boolean       @default(true)
+  publishedAt     DateTime      @default(now())
+  metaTitle       String?
+  metaDescription String?
+  comments        BlogComment[]
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  @@index([isPublished, publishedAt])
+  @@index([category])
+}
+
+model BlogComment {
+  id          String   @id @default(cuid())
+  postId      String
+  post        BlogPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  authorName  String
+  authorEmail String
+  content     String   @db.Text
+  status      String   @default("APPROVED") // APPROVED, PENDING, REJECTED
+  isEdited    Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([postId])
+  @@index([status])
+}
