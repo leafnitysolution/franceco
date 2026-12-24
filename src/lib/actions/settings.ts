@@ -7,6 +7,8 @@ import {
   extractGtmId,
   extractGaMeasurementId,
   extractClarityProjectId,
+  extractGoogleAdsId,
+  extractGoogleSearchConsoleToken,
 } from '@/lib/analytics';
 import { revalidatePath } from 'next/cache';
 import nodemailer from 'nodemailer';
@@ -83,6 +85,38 @@ export async function adminSaveSettingsAction(formData: Record<string, string>) 
       }
     }
 
+    if (typeof formData.GOOGLE_ADS_ID === 'string') {
+      const rawAds = formData.GOOGLE_ADS_ID.trim();
+      if (rawAds) {
+        const cleanAds = extractGoogleAdsId(rawAds);
+        if (!cleanAds) {
+          return {
+            success: false,
+            error: 'Invalid Google Ads tag code. Please enter a valid Conversion ID (e.g. AW-1234567890) or paste the official Google Ads gtag script.',
+          };
+        }
+        normalizedPayload.GOOGLE_ADS_ID = cleanAds;
+      } else {
+        normalizedPayload.GOOGLE_ADS_ID = '';
+      }
+    }
+
+    if (typeof formData.GOOGLE_SEARCH_CONSOLE_TOKEN === 'string') {
+      const rawGsc = formData.GOOGLE_SEARCH_CONSOLE_TOKEN.trim();
+      if (rawGsc) {
+        const cleanGsc = extractGoogleSearchConsoleToken(rawGsc);
+        if (!cleanGsc) {
+          return {
+            success: false,
+            error: 'Invalid Google Search Console code. Please enter the verification token or paste the <meta name="google-site-verification" ...> tag.',
+          };
+        }
+        normalizedPayload.GOOGLE_SEARCH_CONSOLE_TOKEN = cleanGsc;
+      } else {
+        normalizedPayload.GOOGLE_SEARCH_CONSOLE_TOKEN = '';
+      }
+    }
+
     await saveSettings(normalizedPayload);
     invalidateExternalReviewsCache();
 
@@ -100,6 +134,8 @@ export async function adminSaveSettingsAction(formData: Record<string, string>) 
         GTM_CONTAINER_ID: normalizedPayload.GTM_CONTAINER_ID ?? '',
         GA_MEASUREMENT_ID: normalizedPayload.GA_MEASUREMENT_ID ?? '',
         CLARITY_PROJECT_ID: normalizedPayload.CLARITY_PROJECT_ID ?? '',
+        GOOGLE_ADS_ID: normalizedPayload.GOOGLE_ADS_ID ?? '',
+        GOOGLE_SEARCH_CONSOLE_TOKEN: normalizedPayload.GOOGLE_SEARCH_CONSOLE_TOKEN ?? '',
       },
     };
   } catch (err: any) {

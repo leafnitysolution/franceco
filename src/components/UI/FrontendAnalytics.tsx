@@ -6,20 +6,27 @@ import {
   extractGtmId,
   extractGaMeasurementId,
   extractClarityProjectId,
+  extractGoogleAdsId,
 } from '@/lib/analytics';
 
 interface FrontendAnalyticsProps {
   gtmId?: string;
   gaId?: string;
   clarityId?: string;
+  googleAdsId?: string;
 }
 
 /**
- * Loads Google Tag Manager, Google Analytics (GA4), and Microsoft Clarity
+ * Loads Google Tag Manager, Google Analytics (GA4), Google Ads (AW-), and Microsoft Clarity
  * exclusively on public-facing customer routes. Admin/back-office routes are
  * strictly excluded so internal dispatch operations and customer PII are never recorded.
  */
-export function FrontendAnalytics({ gtmId, gaId, clarityId }: FrontendAnalyticsProps) {
+export function FrontendAnalytics({
+  gtmId,
+  gaId,
+  clarityId,
+  googleAdsId,
+}: FrontendAnalyticsProps) {
   const pathname = usePathname();
 
   // Strictly block tracking on all admin, back-office, and API routes
@@ -34,11 +41,18 @@ export function FrontendAnalytics({ gtmId, gaId, clarityId }: FrontendAnalyticsP
 
   const cleanGtm = extractGtmId(gtmId);
   const cleanGa = extractGaMeasurementId(gaId);
+  const cleanGoogleAds = extractGoogleAdsId(googleAdsId);
   const cleanClarity = extractClarityProjectId(clarityId);
 
-  if (!cleanGtm && !cleanGa && !cleanClarity) {
+  if (!cleanGtm && !cleanGa && !cleanGoogleAds && !cleanClarity) {
     return null;
   }
+
+  const primaryGtagId = cleanGa || cleanGoogleAds;
+  const gtagConfigs = [cleanGa, cleanGoogleAds]
+    .filter((id, idx, arr): id is string => Boolean(id) && arr.indexOf(id) === idx)
+    .map((id) => `gtag('config', ${JSON.stringify(id)});`)
+    .join(' ');
 
   return (
     <>
@@ -63,18 +77,18 @@ export function FrontendAnalytics({ gtmId, gaId, clarityId }: FrontendAnalyticsP
         </>
       )}
 
-      {cleanGa && (
+      {primaryGtagId && (
         <>
           <Script
             id="francego-ga-loader"
             strategy="afterInteractive"
-            src={`https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(cleanGa)}`}
+            src={`https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(primaryGtagId)}`}
           />
           <Script
             id="francego-ga-config"
             strategy="afterInteractive"
             dangerouslySetInnerHTML={{
-              __html: `window.dataLayer = window.dataLayer || []; function gtag(){dataLayer.push(arguments);} gtag('js', new Date()); gtag('config', ${JSON.stringify(cleanGa)});`,
+              __html: `window.dataLayer = window.dataLayer || []; function gtag(){dataLayer.push(arguments);} gtag('js', new Date()); ${gtagConfigs}`,
             }}
           />
         </>

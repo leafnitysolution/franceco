@@ -18,6 +18,8 @@ import {
   extractGtmId,
   extractGaMeasurementId,
   extractClarityProjectId,
+  extractGoogleAdsId,
+  extractGoogleSearchConsoleToken,
 } from '@/lib/analytics';
 import {
   Key,
@@ -429,6 +431,16 @@ export function AdminSettingsClient({ initialSettings }: AdminSettingsClientProp
       const detected = extractClarityProjectId(value);
       if (detected) {
         setSettings((prev) => ({ ...prev, CLARITY_PROJECT_ID: detected }));
+      }
+    } else if (key === 'GOOGLE_ADS_ID' && looksLikeSnippet) {
+      const detected = extractGoogleAdsId(value);
+      if (detected) {
+        setSettings((prev) => ({ ...prev, GOOGLE_ADS_ID: detected }));
+      }
+    } else if (key === 'GOOGLE_SEARCH_CONSOLE_TOKEN' && looksLikeSnippet) {
+      const detected = extractGoogleSearchConsoleToken(value);
+      if (detected) {
+        setSettings((prev) => ({ ...prev, GOOGLE_SEARCH_CONSOLE_TOKEN: detected }));
       }
     }
 
@@ -2081,6 +2093,61 @@ export function AdminSettingsClient({ initialSettings }: AdminSettingsClientProp
             />
             <p className="text-[11px] text-slate-500">
               Example: <code>p1abc2def3</code>. You can paste either the Project ID or full script.
+            </p>
+          </div>
+        </div>
+
+        {/* Google Ads & Google Search Console Row */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-2 border-t border-slate-100">
+          {/* Google Ads Tag */}
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between">
+              <label className="text-xs font-black text-slate-700">Google Ads Tag / Conversion ID</label>
+              {settings.GOOGLE_ADS_ID?.trim() ? (
+                extractGoogleAdsId(settings.GOOGLE_ADS_ID) ? (
+                  <span className="text-[10px] font-bold text-emerald-600">● Valid ID</span>
+                ) : (
+                  <span className="text-[10px] font-bold text-amber-600">● Check format</span>
+                )
+              ) : (
+                <span className="text-[10px] font-bold text-slate-400">Disabled</span>
+              )}
+            </div>
+            <input
+              type="text"
+              value={settings.GOOGLE_ADS_ID || ''}
+              onChange={(e) => handleInputChange('GOOGLE_ADS_ID', e.target.value)}
+              placeholder="AW-XXXXXXXXXX or paste Google Ads gtag script"
+              className="w-full px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-mono text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#C5A059]"
+            />
+            <p className="text-[11px] text-slate-500">
+              Example: <code>AW-1234567890</code>. Paste the AW ID or full Google Ads script snippet.
+            </p>
+          </div>
+
+          {/* Google Search Console Verification */}
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between">
+              <label className="text-xs font-black text-slate-700">Google Search Console Verification</label>
+              {settings.GOOGLE_SEARCH_CONSOLE_TOKEN?.trim() ? (
+                extractGoogleSearchConsoleToken(settings.GOOGLE_SEARCH_CONSOLE_TOKEN) ? (
+                  <span className="text-[10px] font-bold text-emerald-600">● Valid Token</span>
+                ) : (
+                  <span className="text-[10px] font-bold text-amber-600">● Check format</span>
+                )
+              ) : (
+                <span className="text-[10px] font-bold text-slate-400">Disabled</span>
+              )}
+            </div>
+            <input
+              type="text"
+              value={settings.GOOGLE_SEARCH_CONSOLE_TOKEN || ''}
+              onChange={(e) => handleInputChange('GOOGLE_SEARCH_CONSOLE_TOKEN', e.target.value)}
+              placeholder='Token or paste <meta name="google-site-verification" content="..." />'
+              className="w-full px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-mono text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#C5A059]"
+            />
+            <p className="text-[11px] text-slate-500">
+              Paste your Search Console HTML meta tag or verification token directly.
             </p>
           </div>
         </div>

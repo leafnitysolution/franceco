@@ -85,6 +85,8 @@ export const DEFAULT_SETTINGS: Record<string, string> = {
   GTM_CONTAINER_ID: '',
   GA_MEASUREMENT_ID: '',
   CLARITY_PROJECT_ID: '',
+  GOOGLE_ADS_ID: '',
+  GOOGLE_SEARCH_CONSOLE_TOKEN: '',
 };
 
 /**
@@ -264,15 +266,19 @@ export async function getPricingSettings(): Promise<PricingEngineSettings> {
  * for public-facing frontend pages only.
  */
 export async function getAnalyticsSettings(): Promise<FrontendAnalyticsConfig> {
-  const [gtmRaw, gaRaw, clarityRaw] = await Promise.all([
+  const [gtmRaw, gaRaw, clarityRaw, googleAdsRaw, gscTokenRaw] = await Promise.all([
     getSetting('GTM_CONTAINER_ID', ''),
     getSetting('GA_MEASUREMENT_ID', ''),
     getSetting('CLARITY_PROJECT_ID', ''),
+    getSetting('GOOGLE_ADS_ID', ''),
+    getSetting('GOOGLE_SEARCH_CONSOLE_TOKEN', ''),
   ]);
 
   return sanitizeAnalyticsSettings({
     GTM_CONTAINER_ID: gtmRaw,
     GA_MEASUREMENT_ID: gaRaw,
     CLARITY_PROJECT_ID: clarityRaw,
+    GOOGLE_ADS_ID: googleAdsRaw,
+    GOOGLE_SEARCH_CONSOLE_TOKEN: gscTokenRaw,
   });
 }
