@@ -24,8 +24,13 @@ export default function GlobalError({
         <div className="space-y-2">
           <h2 className="text-xl font-black text-slate-900">Something went wrong</h2>
           <p className="text-xs text-slate-600 font-medium leading-relaxed">
-            A temporary display issue occurred (often caused by browser auto-translation). Please reload or continue below.
+            A temporary display issue occurred. Please reload or continue below.
           </p>
+          {error?.message && (
+            <p className="text-[11px] font-mono text-rose-700 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2 break-words">
+              {error.message}
+            </p>
+          )}
         </div>
         <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
           <button

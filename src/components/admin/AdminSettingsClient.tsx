@@ -197,7 +197,23 @@ export function AdminSettingsClient({ initialSettings }: AdminSettingsClientProp
       // +15% surge
       const bump = (val: string, fallback: number) => {
         const num = parseFloat(val) || fallback;
-        return (Math.round(num * 1.15 * 10) / 10).toString();
+        const renderTagStatus = (rawVal: string | undefined, extractor: (v?: string | null) => string, validLabel = '● Valid ID') => {
+    const trimmed = rawVal?.trim() || '';
+    const isValid = trimmed ? Boolean(extractor(trimmed)) : false;
+    const statusClass = !trimmed
+      ? 'text-[10px] font-bold text-slate-400 notranslate'
+      : isValid
+      ? 'text-[10px] font-bold text-emerald-600 notranslate'
+      : 'text-[10px] font-bold text-amber-600 notranslate';
+    const label = !trimmed ? 'Disabled' : isValid ? validLabel : '● Check format';
+    return (
+      <span translate="no" className={statusClass}>
+        {label}
+      </span>
+    );
+  };
+
+  return (Math.round(num * 1.15 * 10) / 10).toString();
       };
       handleInputChange('MIN_FARE_SEDAN', bump(settings.MIN_FARE_SEDAN, 60));
       handleInputChange('MIN_FARE_ECONOMY_VAN', bump(settings.MIN_FARE_ECONOMY_VAN, 80));
@@ -577,6 +593,22 @@ export function AdminSettingsClient({ initialSettings }: AdminSettingsClientProp
       rand += chars[Math.floor(Math.random() * chars.length)];
     }
     handleInputChange('PARTNER_API_KEY', rand);
+  };
+
+  const renderTagStatus = (rawVal: string | undefined, extractor: (v?: string | null) => string, validLabel = '● Valid ID') => {
+    const trimmed = rawVal?.trim() || '';
+    const isValid = trimmed ? Boolean(extractor(trimmed)) : false;
+    const statusClass = !trimmed
+      ? 'text-[10px] font-bold text-slate-400 notranslate'
+      : isValid
+      ? 'text-[10px] font-bold text-emerald-600 notranslate'
+      : 'text-[10px] font-bold text-amber-600 notranslate';
+    const label = !trimmed ? 'Disabled' : isValid ? validLabel : '● Check format';
+    return (
+      <span translate="no" className={statusClass}>
+        {label}
+      </span>
+    );
   };
 
   return (
@@ -1087,7 +1119,23 @@ export function AdminSettingsClient({ initialSettings }: AdminSettingsClientProp
         {/* 4. Interactive Live Simulator */}
         {(() => {
           const sim = getSimulatedPricing();
-          return (
+          const renderTagStatus = (rawVal: string | undefined, extractor: (v?: string | null) => string, validLabel = '● Valid ID') => {
+    const trimmed = rawVal?.trim() || '';
+    const isValid = trimmed ? Boolean(extractor(trimmed)) : false;
+    const statusClass = !trimmed
+      ? 'text-[10px] font-bold text-slate-400 notranslate'
+      : isValid
+      ? 'text-[10px] font-bold text-emerald-600 notranslate'
+      : 'text-[10px] font-bold text-amber-600 notranslate';
+    const label = !trimmed ? 'Disabled' : isValid ? validLabel : '● Check format';
+    return (
+      <span translate="no" className={statusClass}>
+        {label}
+      </span>
+    );
+  };
+
+  return (
             <div className="p-5 rounded-2xl bg-gradient-to-br from-slate-900 to-slate-950 text-white space-y-4 shadow-lg border border-slate-800">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800 pb-3">
                 <div className="flex items-center gap-2">
@@ -2022,15 +2070,7 @@ export function AdminSettingsClient({ initialSettings }: AdminSettingsClientProp
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
               <label className="text-xs font-black text-slate-700">Google Tag Manager (GTM)</label>
-              {settings.GTM_CONTAINER_ID?.trim() ? (
-                extractGtmId(settings.GTM_CONTAINER_ID) ? (
-                  <span className="text-[10px] font-bold text-emerald-600">● Valid ID</span>
-                ) : (
-                  <span className="text-[10px] font-bold text-amber-600">● Check format</span>
-                )
-              ) : (
-                <span className="text-[10px] font-bold text-slate-400">Disabled</span>
-              )}
+              {renderTagStatus(settings.GTM_CONTAINER_ID, extractGtmId)}
             </div>
             <input
               type="text"
@@ -2048,15 +2088,7 @@ export function AdminSettingsClient({ initialSettings }: AdminSettingsClientProp
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
               <label className="text-xs font-black text-slate-700">Google Analytics Tag (GA4)</label>
-              {settings.GA_MEASUREMENT_ID?.trim() ? (
-                extractGaMeasurementId(settings.GA_MEASUREMENT_ID) ? (
-                  <span className="text-[10px] font-bold text-emerald-600">● Valid ID</span>
-                ) : (
-                  <span className="text-[10px] font-bold text-amber-600">● Check format</span>
-                )
-              ) : (
-                <span className="text-[10px] font-bold text-slate-400">Disabled</span>
-              )}
+              {renderTagStatus(settings.GA_MEASUREMENT_ID, extractGaMeasurementId)}
             </div>
             <input
               type="text"
@@ -2074,15 +2106,7 @@ export function AdminSettingsClient({ initialSettings }: AdminSettingsClientProp
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
               <label className="text-xs font-black text-slate-700">Microsoft Clarity Code</label>
-              {settings.CLARITY_PROJECT_ID?.trim() ? (
-                extractClarityProjectId(settings.CLARITY_PROJECT_ID) ? (
-                  <span className="text-[10px] font-bold text-emerald-600">● Valid ID</span>
-                ) : (
-                  <span className="text-[10px] font-bold text-amber-600">● Check format</span>
-                )
-              ) : (
-                <span className="text-[10px] font-bold text-slate-400">Disabled</span>
-              )}
+              {renderTagStatus(settings.CLARITY_PROJECT_ID, extractClarityProjectId)}
             </div>
             <input
               type="text"
@@ -2103,15 +2127,7 @@ export function AdminSettingsClient({ initialSettings }: AdminSettingsClientProp
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
               <label className="text-xs font-black text-slate-700">Google Ads Tag / Conversion ID</label>
-              {settings.GOOGLE_ADS_ID?.trim() ? (
-                extractGoogleAdsId(settings.GOOGLE_ADS_ID) ? (
-                  <span className="text-[10px] font-bold text-emerald-600">● Valid ID</span>
-                ) : (
-                  <span className="text-[10px] font-bold text-amber-600">● Check format</span>
-                )
-              ) : (
-                <span className="text-[10px] font-bold text-slate-400">Disabled</span>
-              )}
+              {renderTagStatus(settings.GOOGLE_ADS_ID, extractGoogleAdsId)}
             </div>
             <input
               type="text"
@@ -2129,15 +2145,7 @@ export function AdminSettingsClient({ initialSettings }: AdminSettingsClientProp
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
               <label className="text-xs font-black text-slate-700">Google Search Console Verification</label>
-              {settings.GOOGLE_SEARCH_CONSOLE_TOKEN?.trim() ? (
-                extractGoogleSearchConsoleToken(settings.GOOGLE_SEARCH_CONSOLE_TOKEN) ? (
-                  <span className="text-[10px] font-bold text-emerald-600">● Valid Token</span>
-                ) : (
-                  <span className="text-[10px] font-bold text-amber-600">● Check format</span>
-                )
-              ) : (
-                <span className="text-[10px] font-bold text-slate-400">Disabled</span>
-              )}
+              {renderTagStatus(settings.GOOGLE_SEARCH_CONSOLE_TOKEN, extractGoogleSearchConsoleToken, '● Valid Token')}
             </div>
             <input
               type="text"
