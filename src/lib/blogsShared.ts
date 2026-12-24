@@ -117,9 +117,10 @@ export function findBlockedTerm(text: string, rawModeratedTerms: string): string
 }
 
 export function estimateReadMinutes(content: string): number {
-  const words = String(content || '')
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean).length;
+  const plainText = String(content || '')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&nbsp;/gi, ' ')
+    .trim();
+  const words = plainText.split(/\s+/).filter(Boolean).length;
   return Math.max(1, Math.ceil(words / 180));
 }

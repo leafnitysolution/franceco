@@ -18,6 +18,7 @@ import {
   isSafeMediaUrl,
   slugifyBlogTitle,
 } from '@/lib/blogsShared';
+import { sanitizeBlogHtml, stripBlogHtmlToText } from '@/lib/blogSanitizer';
 
 // Simple IP Rate Limiter for public blog comments (5 comments / 15 mins)
 const commentRateMap = new Map<string, number[]>();
@@ -199,6 +200,13 @@ export async function adminSaveBlogPostAction(input: z.input<typeof blogPostSche
   }
 
   const data = parsed.data;
+  const sanitizedContent = sanitizeBlogHtml(data.content);
+  if (stripBlogHtmlToText(sanitizedContent).length < 20) {
+    return {
+      success: false,
+      error: 'Article content must contain at least 20 readable characters.',
+    };
+  }
   const safeCover =
     data.coverImageUrl && isSafeMediaUrl(data.coverImageUrl) ? data.coverImageUrl.trim() : null;
   const safeMedia: BlogMediaItem[] = data.mediaItems
@@ -231,7 +239,7 @@ export async function adminSaveBlogPostAction(input: z.input<typeof blogPostSche
           slug: data.slug,
           category: data.category,
           excerpt: data.excerpt,
-          content: data.content,
+          content: sanitizedContent,
           coverImageUrl: safeCover,
           mediaItems: JSON.stringify(safeMedia),
           authorName: data.authorName,
@@ -247,7 +255,7 @@ export async function adminSaveBlogPostAction(input: z.input<typeof blogPostSche
           slug: data.slug,
           category: data.category,
           excerpt: data.excerpt,
-          content: data.content,
+          content: sanitizedContent,
           coverImageUrl: safeCover,
           mediaItems: JSON.stringify(safeMedia),
           authorName: data.authorName,

@@ -43,6 +43,7 @@ import {
   ArrowDown,
   Save,
 } from 'lucide-react';
+import { RichBlogEditor } from './RichBlogEditor';
 
 interface AdminBlogsClientProps {
   initialPosts: AdminBlogPostRecord[];
@@ -62,6 +63,7 @@ export function AdminBlogsClient({
 
   // Editor state
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [editorResetCount, setEditorResetCount] = useState(0);
   const [title, setTitle] = useState('');
   const [slug, setSlug] = useState('');
   const [slugTouched, setSlugTouched] = useState(false);
@@ -138,6 +140,7 @@ export function AdminBlogsClient({
     setIsPublished(true);
     setMetaTitle('');
     setMetaDescription('');
+    setEditorResetCount((c) => c + 1);
   };
 
   const handleLoadPostForEdit = (post: AdminBlogPostRecord) => {
@@ -551,14 +554,14 @@ export function AdminBlogsClient({
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-xs font-bold text-slate-700 block">Full Article Story *</label>
-              <textarea
-                rows={8}
-                required
-                placeholder="Write your Disneyland Paris / France travel tips, pickup updates, seasonal events, and advice here..."
+              <label className="text-xs font-bold text-slate-700 block">
+                Full Article Story * <span className="text-slate-400 font-normal">(supports H1–H6, Bold, Italic, Underline, Lists, Links &amp; Inline Photos/Videos)</span>
+              </label>
+              <RichBlogEditor
+                editorKey={editingId || `new_${editorResetCount}`}
                 value={content}
-                onChange={(e) => setContent(e.target.value)}
-                className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs sm:text-sm font-medium text-slate-900 focus:outline-none focus:border-slate-900 leading-relaxed"
+                onChange={setContent}
+                onUploadError={(msg) => setErrorMsg(msg)}
               />
             </div>
 

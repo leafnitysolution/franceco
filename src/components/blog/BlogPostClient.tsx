@@ -4,6 +4,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { PublicBlogComment, PublicBlogPostSummary } from '@/lib/blogs';
 import { estimateReadMinutes, getEmbedVideoUrl } from '@/lib/blogsShared';
+import { sanitizeBlogHtml } from '@/lib/blogSanitizer';
 import { submitBlogCommentAction } from '@/lib/actions/blogs';
 import {
   ArrowLeft,
@@ -33,11 +34,7 @@ export function BlogPostClient({ post, initialComments }: BlogPostClientProps) {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
-  const paragraphs = post.content
-    .split(/\n{2,}/)
-    .map((p) => p.trim())
-    .filter(Boolean);
-
+  const safeArticleHtml = sanitizeBlogHtml(post.content);
   const readMins = estimateReadMinutes(post.content);
 
   const handleSubmitComment = async (e: React.FormEvent) => {
@@ -138,16 +135,10 @@ export function BlogPostClient({ post, initialComments }: BlogPostClientProps) {
       )}
 
       {/* Article Body */}
-      <div className="bg-white rounded-3xl border border-slate-200 p-6 sm:p-10 shadow-xs space-y-5">
-        {paragraphs.map((para, idx) => (
-          <p
-            key={idx}
-            className="text-sm sm:text-base text-slate-800 leading-relaxed whitespace-pre-line font-normal"
-          >
-            {para}
-          </p>
-        ))}
-      </div>
+      <div
+        className="bg-white rounded-3xl border border-slate-200 p-6 sm:p-10 shadow-xs blog-prose"
+        dangerouslySetInnerHTML={{ __html: safeArticleHtml }}
+      />
 
       {/* Photos & Videos Gallery */}
       {post.mediaItems.length > 0 && (
