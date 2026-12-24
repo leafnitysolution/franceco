@@ -11,6 +11,7 @@ import { headers } from 'next/headers';
 import { getBookingAddons, calculateAddonsTotal } from '@/lib/addons';
 import { getPricingSettings } from '@/lib/settings';
 import { evaluateCoupon, normalizeCouponCode, CouponItem } from '@/lib/couponsShared';
+import { logError } from '@/lib/logger';
 
 // Simple In-Memory Sliding Window Rate Limiter (10 successful bookings per hour per IP)
 const rateLimitMap = new Map<string, number[]>();
@@ -353,7 +354,9 @@ export async function createBookingAction(formData: BookingFormValues) {
         notes: booking.notes || undefined,
       });
     } catch (emailErr) {
-      console.error('Non-critical email notification error:', emailErr);
+      logError('bookings', 'Non-critical email notification error', emailErr, {
+        bookingRef: booking.bookingRef,
+      });
     }
 
     revalidatePath('/ffs-portal-sec-99x/bookings');
@@ -370,7 +373,7 @@ export async function createBookingAction(formData: BookingFormValues) {
       },
     };
   } catch (error: any) {
-    console.error('Error creating booking:', error?.message || error);
+    logError('bookings', 'Error creating booking', error);
     return {
       success: false,
       error: 'Unable to complete booking. Please verify your details and try again.',

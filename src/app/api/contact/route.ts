@@ -117,15 +117,30 @@ export async function GET(req: NextRequest) {
       whereClause.isRead = isReadParam === 'true';
     }
 
-    const submissions = await db.contactSubmission.findMany({
-      where: whereClause,
-      orderBy: { createdAt: 'desc' },
-    });
+    const pageParam = Number(searchParams.get('page') || '1');
+    const limitParam = Number(searchParams.get('limit') || '50');
+    const page = Number.isFinite(pageParam) && pageParam > 0 ? Math.floor(pageParam) : 1;
+    const limit = Number.isFinite(limitParam) && limitParam > 0 ? Math.min(200, Math.floor(limitParam)) : 50;
+    const skip = (page - 1) * limit;
+
+    const [submissions, total] = await Promise.all([
+      db.contactSubmission.findMany({
+        where: whereClause,
+        orderBy: { createdAt: 'desc' },
+        skip,
+        take: limit,
+      }),
+      db.contactSubmission.count({ where: whereClause }),
+    ]);
 
     return NextResponse.json({
       success: true,
       submissions,
       count: submissions.length,
+      total,
+      page,
+      limit,
+      totalPages: Math.max(1, Math.ceil(total / limit)),
     });
   } catch (error) {
     console.error('Error fetching contact submissions:', error);

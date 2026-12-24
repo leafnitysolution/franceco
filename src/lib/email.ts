@@ -1,6 +1,7 @@
 import nodemailer from 'nodemailer';
 import { formatCurrency } from './utils';
 import { getSetting } from './settings';
+import { logWarn } from './logger';
 
 interface EmailPayload {
   bookingRef: string;
@@ -193,6 +194,9 @@ export async function sendBookingConfirmationEmails(data: EmailPayload) {
       host: smtpHost,
       port: smtpPort,
       secure: smtpSecure,
+      connectionTimeout: 10000,
+      greetingTimeout: 10000,
+      socketTimeout: 15000,
       auth: {
         user: smtpUser,
         pass: smtpPass,
@@ -215,7 +219,10 @@ export async function sendBookingConfirmationEmails(data: EmailPayload) {
 
     return { success: true, clientMsgId: clientInfo.messageId, adminMsgId: adminInfo.messageId };
   } catch (err) {
-    console.warn('[EMAIL DISPATCH NOTICE] SMTP transport unavailable:', err);
+    logWarn('email', 'SMTP transport unavailable', {
+      bookingRef: data.bookingRef,
+      errorMessage: err instanceof Error ? err.message : String(err),
+    });
     return { success: true, warning: 'Emails generated & logged.' };
   }
 }

@@ -7,14 +7,31 @@ export const metadata = {
   title: 'Reservations',
 };
 
-export default async function AdminBookingsPage() {
-  const bookings = await db.booking.findMany({
-    orderBy: { createdAt: 'desc' },
-    include: {
-      origin: true,
-      destination: true,
-    },
-  });
+const BOOKINGS_PAGE_SIZE = 100;
+
+export default async function AdminBookingsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ page?: string }>;
+}) {
+  const resolvedParams = await searchParams;
+  const parsedPage = Number(resolvedParams?.page || '1');
+  const currentPage =
+    Number.isFinite(parsedPage) && parsedPage > 0 ? Math.floor(parsedPage) : 1;
+  const skip = (currentPage - 1) * BOOKINGS_PAGE_SIZE;
+
+  const [bookings, totalCount] = await Promise.all([
+    db.booking.findMany({
+      orderBy: { createdAt: 'desc' },
+      include: {
+        origin: true,
+        destination: true,
+      },
+      skip,
+      take: BOOKINGS_PAGE_SIZE,
+    }),
+    db.booking.count(),
+  ]);
 
   return (
     <div className="space-y-6">
@@ -30,12 +47,17 @@ export default async function AdminBookingsPage() {
         </div>
 
         <div className="text-xs font-bold bg-white px-4 py-2 rounded-2xl border border-slate-200 shadow-sm text-slate-700">
-          Total Bookings: <span className="text-slate-900 font-black">{bookings.length}</span>
+          Total Bookings: <span className="text-slate-900 font-black">{totalCount}</span>
         </div>
       </div>
 
       {/* Interactive Bookings Table Component */}
-      <AdminBookingsClient initialBookings={bookings as any} />
+      <AdminBookingsClient
+        initialBookings={bookings as any}
+        totalCount={totalCount}
+        currentPage={currentPage}
+        pageSize={BOOKINGS_PAGE_SIZE}
+      />
     </div>
   );
 }

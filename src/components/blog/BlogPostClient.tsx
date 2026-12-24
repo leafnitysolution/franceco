@@ -125,11 +125,12 @@ export function BlogPostClient({ post, initialComments }: BlogPostClientProps) {
 
       {/* Cover Image */}
       {post.coverImageUrl && (
-        <div className="rounded-3xl overflow-hidden border border-slate-200 shadow-lg bg-slate-900">
+        <div className="aspect-[16/9] max-h-[520px] w-full rounded-3xl overflow-hidden border border-slate-200 shadow-lg bg-slate-900">
           <img
             src={post.coverImageUrl}
             alt={post.title}
-            className="w-full max-h-[520px] object-cover"
+            decoding="async"
+            className="w-full h-full object-cover"
           />
         </div>
       )}
@@ -157,11 +158,15 @@ export function BlogPostClient({ post, initialComments }: BlogPostClientProps) {
                   className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs flex flex-col"
                 >
                   {item.type === 'image' ? (
-                    <img
-                      src={item.url}
-                      alt={item.caption || post.title}
-                      className="w-full h-64 object-cover bg-slate-100"
-                    />
+                    <div className="aspect-[16/10] w-full bg-slate-100 overflow-hidden">
+                      <img
+                        src={item.url}
+                        alt={item.caption || post.title}
+                        loading="lazy"
+                        decoding="async"
+                        className="w-full h-full object-cover"
+                      />
+                    </div>
                   ) : embedUrl ? (
                     <div className="aspect-video bg-black">
                       <iframe

@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useMemo } from 'react';
+import Link from 'next/link';
 import { BookingStatusSelect } from '@/components/admin/BookingStatusSelect';
 import { DeleteBookingButton } from '@/components/admin/DeleteBookingButton';
 import {
@@ -48,9 +49,19 @@ export interface BookingWithDetails {
 
 interface AdminBookingsClientProps {
   initialBookings: BookingWithDetails[];
+  totalCount?: number;
+  currentPage?: number;
+  pageSize?: number;
 }
 
-export function AdminBookingsClient({ initialBookings }: AdminBookingsClientProps) {
+export function AdminBookingsClient({
+  initialBookings,
+  totalCount,
+  currentPage = 1,
+  pageSize = 100,
+}: AdminBookingsClientProps) {
+  const effectiveTotal = typeof totalCount === 'number' ? totalCount : initialBookings.length;
+  const totalPages = Math.max(1, Math.ceil(effectiveTotal / pageSize));
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
   const [vehicleFilter, setVehicleFilter] = useState<string>('ALL');
@@ -452,6 +463,41 @@ export function AdminBookingsClient({ initialBookings }: AdminBookingsClientProp
             </tbody>
           </table>
         </div>
+
+        {totalPages > 1 && (
+          <div className="px-5 py-4 border-t border-slate-200 bg-slate-50/70 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
+            <span className="font-semibold text-slate-600">
+              Page <span className="font-black text-slate-900">{currentPage}</span> of{' '}
+              <span className="font-black text-slate-900">{totalPages}</span> ({effectiveTotal} total bookings)
+            </span>
+            <div className="flex items-center gap-2">
+              {currentPage > 1 ? (
+                <Link
+                  href={`/ffs-portal-sec-99x/bookings?page=${currentPage - 1}`}
+                  className="px-3.5 py-2 rounded-xl bg-white border border-slate-200 font-bold text-slate-700 hover:bg-slate-100 transition-colors"
+                >
+                  Previous
+                </Link>
+              ) : (
+                <span className="px-3.5 py-2 rounded-xl bg-slate-100 border border-slate-200 font-bold text-slate-400 cursor-not-allowed">
+                  Previous
+                </span>
+              )}
+              {currentPage < totalPages ? (
+                <Link
+                  href={`/ffs-portal-sec-99x/bookings?page=${currentPage + 1}`}
+                  className="px-3.5 py-2 rounded-xl bg-slate-900 text-white font-bold hover:bg-slate-800 transition-colors"
+                >
+                  Next
+                </Link>
+              ) : (
+                <span className="px-3.5 py-2 rounded-xl bg-slate-100 border border-slate-200 font-bold text-slate-400 cursor-not-allowed">
+                  Next
+                </span>
+              )}
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Booking Details Modal */}

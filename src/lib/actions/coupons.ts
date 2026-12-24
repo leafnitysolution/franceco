@@ -10,6 +10,9 @@ import {
   normalizeCouponCode,
 } from '@/lib/couponsShared';
 import { revalidatePath } from 'next/cache';
+import { headers } from 'next/headers';
+import { consumeRateLimit } from '@/lib/rateLimit';
+import { logError } from '@/lib/logger';
 
 const createCouponSchema = z
   .object({
@@ -53,6 +56,20 @@ export type CreateCouponInput = z.input<typeof createCouponSchema>;
  */
 export async function validateCouponAction(rawCode: string, subtotalEur: number) {
   try {
+    const reqHeaders = await headers();
+    const clientIp =
+      reqHeaders.get('x-forwarded-for')?.split(',')[0]?.trim() ||
+      reqHeaders.get('x-real-ip') ||
+      'unknown';
+
+    if (!consumeRateLimit(`coupon-validate:${clientIp}`, 30, 10 * 60 * 1000)) {
+      return {
+        success: false,
+        valid: false,
+        error: 'Too many coupon attempts. Please wait a few minutes and try again.',
+      };
+    }
+
     const cleanCode = normalizeCouponCode(rawCode);
     if (!cleanCode) {
       return { success: false, valid: false, error: 'Please enter a coupon code.' };
@@ -84,7 +101,7 @@ export async function validateCouponAction(rawCode: string, subtotalEur: number)
       },
     };
   } catch (err) {
-    console.error('validateCouponAction error:', err);
+    logError('coupons', 'validateCouponAction failed', err);
     return {
       success: false,
       valid: false,

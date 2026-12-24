@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSetting } from '@/lib/settings';
+import { logWarn } from '@/lib/logger';
 
 interface AutocompletePrediction {
   placeId: string;
@@ -96,12 +97,15 @@ export async function GET(req: NextRequest) {
           'X-Goog-Api-Key': apiKey,
         },
         body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(8000),
       }
     );
 
     if (!gRes.ok) {
       const errText = await gRes.text();
-      console.warn('Google Places Autocomplete error:', gRes.status, errText);
+      logWarn('maps-autocomplete', 'Google Places Autocomplete returned non-OK', {
+        status: gRes.status,
+      });
       return NextResponse.json({
         predictions: [],
         error: 'Autocomplete unavailable',

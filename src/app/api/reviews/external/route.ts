@@ -156,6 +156,7 @@ async function fetchAndNormalizeReviews() {
         {
           headers: { accept: 'application/json' },
           next: { revalidate: 3600 },
+          signal: AbortSignal.timeout(8000),
         }
       );
 
@@ -174,6 +175,7 @@ async function fetchAndNormalizeReviews() {
         {
           headers: { accept: 'application/json' },
           next: { revalidate: 3600 },
+          signal: AbortSignal.timeout(8000),
         }
       );
 
@@ -228,6 +230,7 @@ async function fetchAndNormalizeReviews() {
               'X-Goog-FieldMask': 'rating,userRatingCount,reviews,googleMapsUri',
             },
             next: { revalidate: 3600 },
+            signal: AbortSignal.timeout(8000),
           }
         );
 
@@ -276,7 +279,7 @@ async function fetchAndNormalizeReviews() {
           `https://maps.googleapis.com/maps/api/place/details/json?place_id=${encodeURIComponent(
             googlePlaceId
           )}&fields=name,rating,user_ratings_total,reviews,url&key=${encodeURIComponent(googleApiKey)}`,
-          { next: { revalidate: 3600 } }
+          { next: { revalidate: 3600 }, signal: AbortSignal.timeout(8000) }
         );
 
         if (gRes.ok) {

@@ -156,6 +156,7 @@ export async function POST(req: NextRequest) {
             },
             body: JSON.stringify(routesPayload),
             next: { revalidate: 86400 },
+            signal: AbortSignal.timeout(8000),
           }
         );
 

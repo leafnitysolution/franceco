@@ -19,9 +19,12 @@ interface BlogListingClientProps {
   posts: PublicBlogPostSummary[];
 }
 
+const POSTS_PER_PAGE = 9;
+
 export function BlogListingClient({ posts }: BlogListingClientProps) {
   const [selectedCategory, setSelectedCategory] = useState<string>('ALL');
   const [searchTerm, setSearchTerm] = useState('');
+  const [visibleCount, setVisibleCount] = useState(POSTS_PER_PAGE);
 
   const filteredPosts = useMemo(() => {
     return posts.filter((p) => {
@@ -37,6 +40,12 @@ export function BlogListingClient({ posts }: BlogListingClientProps) {
       return true;
     });
   }, [posts, selectedCategory, searchTerm]);
+
+  const visiblePosts = useMemo(
+    () => filteredPosts.slice(0, visibleCount),
+    [filteredPosts, visibleCount]
+  );
+  const hasMorePosts = filteredPosts.length > visibleCount;
 
   return (
     <div className="space-y-8">
@@ -93,7 +102,7 @@ export function BlogListingClient({ posts }: BlogListingClientProps) {
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {filteredPosts.map((post) => {
+          {visiblePosts.map((post) => {
             const hasVideo = post.mediaItems.some((m) => m.type === 'video');
             const hasPhotos = post.mediaItems.some((m) => m.type === 'image');
             const readMins = estimateReadMinutes(post.content);
@@ -109,6 +118,8 @@ export function BlogListingClient({ posts }: BlogListingClientProps) {
                     <img
                       src={post.coverImageUrl}
                       alt={post.title}
+                      loading="lazy"
+                      decoding="async"
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                     />
                   ) : (
@@ -180,6 +191,18 @@ export function BlogListingClient({ posts }: BlogListingClientProps) {
               </Link>
             );
           })}
+        </div>
+      )}
+
+      {hasMorePosts && (
+        <div className="flex justify-center pt-2">
+          <button
+            type="button"
+            onClick={() => setVisibleCount((prev) => prev + POSTS_PER_PAGE)}
+            className="px-6 py-3 rounded-2xl bg-navy-900 hover:bg-navy-800 text-white font-black text-xs uppercase tracking-wider shadow-md transition-colors"
+          >
+            Load More Stories ({filteredPosts.length - visiblePosts.length} remaining)
+          </button>
         </div>
       )}
     </div>
