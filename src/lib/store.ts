@@ -27,6 +27,9 @@ interface BookingStoreState {
   customerPhone: string;
   notes: string;
   selectedAddonIds: string[];
+  couponCode: string;
+  couponDiscountEur: number;
+  couponLabel: string;
   isModalOpen: boolean;
   currentStep: 1 | 2 | 3;
   
@@ -68,6 +71,8 @@ interface BookingStoreState {
   setBoosterSeats: (seats: number) => void;
   toggleAddon: (addonId: string) => void;
   setSelectedAddonIds: (ids: string[]) => void;
+  setAppliedCoupon: (coupon: { code: string; discountEur: number; label: string }) => void;
+  clearCoupon: () => void;
   setRentalHours: (hours: number) => void;
   setEstimatedKm: (km: number) => void;
   setEstimatedDurationMinutes: (minutes: number) => void;
@@ -106,6 +111,9 @@ export const useBookingStore = create<BookingStoreState>((set, get) => ({
   customerPhone: '',
   notes: '',
   selectedAddonIds: [],
+  couponCode: '',
+  couponDiscountEur: 0,
+  couponLabel: '',
   isModalOpen: false,
   currentStep: 1,
 
@@ -179,6 +187,13 @@ export const useBookingStore = create<BookingStoreState>((set, get) => ({
     }
   },
   setSelectedAddonIds: (ids) => set({ selectedAddonIds: ids }),
+  setAppliedCoupon: (coupon) =>
+    set({
+      couponCode: coupon.code,
+      couponDiscountEur: Math.max(0, coupon.discountEur),
+      couponLabel: coupon.label,
+    }),
+  clearCoupon: () => set({ couponCode: '', couponDiscountEur: 0, couponLabel: '' }),
   setRentalHours: (hours) => set({ rentalHours: Math.max(1, hours) }),
   setEstimatedKm: (km) => set({ estimatedKm: Math.max(1, km) }),
   setEstimatedDurationMinutes: (minutes) => set({ estimatedDurationMinutes: Math.max(1, minutes) }),
@@ -224,6 +239,9 @@ export const useBookingStore = create<BookingStoreState>((set, get) => ({
       babySeats: 0,
       boosterSeats: 0,
       selectedAddonIds: [],
+      couponCode: '',
+      couponDiscountEur: 0,
+      couponLabel: '',
       customerName: '',
       customerEmail: '',
       customerPhone: '',

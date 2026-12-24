@@ -2,6 +2,8 @@
 
 import { useState } from 'react';
 import { useBookingStore } from '@/lib/store';
+import { getCapacityIssue } from '@/lib/vehicleCapacity';
+import { CouponCodeBox } from './CouponCodeBox';
 import { createBookingAction } from '@/lib/actions/bookings';
 import { formatCurrency } from '@/lib/utils';
 import { CountryCodePhoneInput } from '@/components/UI/CountryCodePhoneInput';
@@ -32,11 +34,17 @@ export function CheckoutModal() {
   const basePrice =
     store.vehicleTier === 'SEDAN'
       ? store.sedanPriceEur
+      : store.vehicleTier === 'BUSINESS_SEDAN'
+      ? store.businessSedanPriceEur
       : store.vehicleTier === 'BUSINESS_VAN'
       ? store.businessVanPriceEur
+      : store.vehicleTier === 'MINIBUS'
+      ? store.minibusPriceEur
       : store.economyVanPriceEur;
 
-  const totalFare = store.isReturn ? basePrice * 2 : basePrice;
+  const subtotalFare = store.isReturn ? basePrice * 2 : basePrice;
+  const couponDiscount = Math.min(subtotalFare, store.couponDiscountEur || 0);
+  const totalFare = Math.max(0, Math.round((subtotalFare - couponDiscount) * 100) / 100);
 
   const handleNextStep = () => {
     store.setStep(2);
@@ -49,6 +57,16 @@ export function CheckoutModal() {
 
     if (!store.customerName || !store.customerEmail || !store.customerPhone) {
       setErrorMsg('Please complete all contact fields (Name, Email, Phone).');
+      return;
+    }
+    const capacityIssue = getCapacityIssue(store.vehicleTier, {
+      passengers: store.passengers,
+      luggageCount: store.luggageCount,
+      babySeats: store.babySeats,
+      boosterSeats: store.boosterSeats,
+    });
+    if (capacityIssue) {
+      setErrorMsg(capacityIssue);
       return;
     }
 
@@ -80,11 +98,12 @@ export function CheckoutModal() {
         babySeats: store.babySeats,
         boosterSeats: store.boosterSeats,
         selectedAddonIds: store.selectedAddonIds,
+        couponCode: store.couponCode || undefined,
         customerName: store.customerName,
         customerEmail: store.customerEmail,
         customerPhone: store.customerPhone,
         notes: store.notes,
-        totalFareEur: totalFare,
+        totalFareEur: subtotalFare,
         website_url: '', // Honeypot field sent empty by real browser users
       });
 
@@ -175,6 +194,8 @@ export function CheckoutModal() {
                     <div className="text-slate-900 font-bold">
                       {store.vehicleTier === 'SEDAN'
                         ? 'Berline Sedan (1-3 Pax)'
+                        : store.vehicleTier === 'BUSINESS_SEDAN'
+                        ? 'Business Sedan (Mercedes E-Class, 1-3 Pax)'
                         : store.vehicleTier === 'BUSINESS_VAN'
                         ? 'VIP Business Van (1-7 Pax)'
                         : store.vehicleTier === 'MINIBUS'
@@ -200,6 +221,9 @@ export function CheckoutModal() {
                   </div>
                 </div>
               </div>
+
+              {/* Promo / Coupon Code */}
+              <CouponCodeBox subtotalEur={subtotalFare} compact />
 
               {/* Guarantees Box */}
               <div className="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 flex items-start gap-3">

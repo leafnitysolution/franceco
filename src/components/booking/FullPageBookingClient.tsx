@@ -9,8 +9,15 @@ import { LocationItem, CategoryItem, VehicleTier } from '@/types';
 import { createBookingAction } from '@/lib/actions/bookings';
 import { CountryCodePhoneInput } from '@/components/UI/CountryCodePhoneInput';
 import { LocationDropdown } from './LocationDropdown';
+import { CouponCodeBox } from './CouponCodeBox';
 import { AddressDetailInput, needsSpecificAddressInput } from './AddressDetailInput';
 import { findZoneRoute } from '@/lib/zoneResolver';
+import {
+  VEHICLE_CAPACITIES,
+  MAX_TOTAL_CHILD_SEATS,
+  getCapacityIssue,
+  resolveVehicleForRequirements,
+} from '@/lib/vehicleCapacity';
 import {
   CheckCircle2,
   Check,
@@ -60,6 +67,7 @@ export function FullPageBookingClient({ locations, categories, routes, addons }:
 
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [capacityNotice, setCapacityNotice] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [createdBookingRef, setCreatedBookingRef] = useState<string | null>(null);
 
@@ -235,7 +243,80 @@ export function FullPageBookingClient({ locations, categories, routes, addons }:
 
   const addonsTotal = store.isReturn ? addonsOneWayTotal * 2 : addonsOneWayTotal;
   const vehicleFare = store.isReturn && store.serviceMode !== 'HOURLY_TOUR' ? currentPrice * 2 : currentPrice;
-  const totalFare = vehicleFare + addonsTotal;
+  const subtotalFare = vehicleFare + addonsTotal;
+  const couponDiscount = Math.min(subtotalFare, store.couponDiscountEur || 0);
+  const totalFare = Math.max(0, Math.round((subtotalFare - couponDiscount) * 100) / 100);
+
+  const applyCapacityUpdate = (next: {
+    vehicleTier?: VehicleTier;
+    passengers?: number;
+    luggageCount?: number;
+    babySeats?: number;
+    boosterSeats?: number;
+  }) => {
+    const passengers = next.passengers ?? store.passengers;
+    const luggageCount = next.luggageCount ?? store.luggageCount;
+    let babySeats = Math.max(0, Math.min(MAX_TOTAL_CHILD_SEATS, next.babySeats ?? store.babySeats));
+    let boosterSeats = Math.max(0, Math.min(MAX_TOTAL_CHILD_SEATS, next.boosterSeats ?? store.boosterSeats));
+
+    if (next.babySeats !== undefined && babySeats + boosterSeats > MAX_TOTAL_CHILD_SEATS) {
+      babySeats = Math.max(0, MAX_TOTAL_CHILD_SEATS - boosterSeats);
+    } else if (next.boosterSeats !== undefined && babySeats + boosterSeats > MAX_TOTAL_CHILD_SEATS) {
+      boosterSeats = Math.max(0, MAX_TOTAL_CHILD_SEATS - babySeats);
+    }
+
+    const activeTier = next.vehicleTier ?? store.vehicleTier;
+
+    if (next.passengers !== undefined) store.setPassengers(passengers);
+    if (next.luggageCount !== undefined) store.setLuggageCount(luggageCount);
+    if (next.babySeats !== undefined) store.setBabySeats(babySeats);
+    if (next.boosterSeats !== undefined) store.setBoosterSeats(boosterSeats);
+
+    const resolution = resolveVehicleForRequirements(activeTier, {
+      passengers,
+      luggageCount,
+      babySeats,
+      boosterSeats,
+    });
+
+    if (resolution.switched) {
+      store.setVehicleTier(resolution.recommendedTier);
+      setCapacityNotice(resolution.notice);
+    } else {
+      if (next.vehicleTier !== undefined) store.setVehicleTier(next.vehicleTier);
+      setCapacityNotice(resolution.fits ? null : resolution.notice);
+    }
+    setErrorMsg(null);
+  };
+
+  const handleSelectVehicle = (tier: VehicleTier) => {
+    const issue = getCapacityIssue(tier, {
+      passengers: store.passengers,
+      luggageCount: store.luggageCount,
+      babySeats: store.babySeats,
+      boosterSeats: store.boosterSeats,
+    });
+    if (issue) {
+      const resolution = resolveVehicleForRequirements(tier, {
+        passengers: store.passengers,
+        luggageCount: store.luggageCount,
+        babySeats: store.babySeats,
+        boosterSeats: store.boosterSeats,
+      });
+      if (resolution.switched) {
+        store.setVehicleTier(resolution.recommendedTier);
+        setCapacityNotice(
+          `${issue} Switched to ${VEHICLE_CAPACITIES[resolution.recommendedTier].label} to match your group.`
+        );
+        return;
+      }
+      setErrorMsg(issue);
+      return;
+    }
+    store.setVehicleTier(tier);
+    setCapacityNotice(null);
+    setErrorMsg(null);
+  };
 
   // Navigation handlers
   const handleNextToStep2 = () => {
@@ -259,12 +340,38 @@ export function FullPageBookingClient({ locations, categories, routes, addons }:
       setErrorMsg('Please select a vehicle to continue.');
       return;
     }
+    const resolution = resolveVehicleForRequirements(store.vehicleTier, {
+      passengers: store.passengers,
+      luggageCount: store.luggageCount,
+      babySeats: store.babySeats,
+      boosterSeats: store.boosterSeats,
+    });
+    if (resolution.switched) {
+      store.setVehicleTier(resolution.recommendedTier);
+      setCapacityNotice(resolution.notice);
+    } else if (!resolution.fits) {
+      setErrorMsg(resolution.notice);
+      return;
+    }
     setStep(2);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleNextToStep3 = () => {
     setErrorMsg(null);
+    const resolution = resolveVehicleForRequirements(store.vehicleTier, {
+      passengers: store.passengers,
+      luggageCount: store.luggageCount,
+      babySeats: store.babySeats,
+      boosterSeats: store.boosterSeats,
+    });
+    if (resolution.switched) {
+      store.setVehicleTier(resolution.recommendedTier);
+      setCapacityNotice(resolution.notice);
+    } else if (!resolution.fits) {
+      setErrorMsg(resolution.notice);
+      return;
+    }
     setStep(3);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -283,6 +390,17 @@ export function FullPageBookingClient({ locations, categories, routes, addons }:
     if (Object.keys(errors).length > 0) {
       setFieldErrors(errors);
       setErrorMsg('Please fill in all highlighted required fields in red and accept the Terms & Conditions.');
+      window.scrollTo({ top: 250, behavior: 'smooth' });
+      return;
+    }
+    const capacityIssue = getCapacityIssue(store.vehicleTier, {
+      passengers: store.passengers,
+      luggageCount: store.luggageCount,
+      babySeats: store.babySeats,
+      boosterSeats: store.boosterSeats,
+    });
+    if (capacityIssue) {
+      setErrorMsg(capacityIssue);
       window.scrollTo({ top: 250, behavior: 'smooth' });
       return;
     }
@@ -319,6 +437,7 @@ export function FullPageBookingClient({ locations, categories, routes, addons }:
         babySeats: store.babySeats,
         boosterSeats: store.boosterSeats,
         selectedAddonIds: store.selectedAddonIds,
+        couponCode: store.couponCode || undefined,
         customerName: fullName,
         customerEmail: store.customerEmail,
         customerPhone: store.customerPhone,
@@ -526,7 +645,7 @@ export function FullPageBookingClient({ locations, categories, routes, addons }:
                             >
                               -
                             </button>
-                            <span className="text-sm font-black text-navy-900 px-2 min-w-[24px] text-center">
+                            <span translate="no" className="text-sm font-black text-navy-900 px-2 min-w-[24px] text-center notranslate">
                               {store.rentalHours}h
                             </span>
                             <button
@@ -552,19 +671,19 @@ export function FullPageBookingClient({ locations, categories, routes, addons }:
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-1.5 text-slate-900 font-bold text-sm">
                           <Users className="w-4 h-4 text-slate-500 shrink-0" />
-                          <span>{store.passengers}</span>
+                          <span translate="no" className="notranslate">{store.passengers}</span>
                         </div>
                         <div className="flex items-center gap-1">
                           <button
                             type="button"
-                            onClick={() => store.setPassengers(Math.max(1, store.passengers - 1))}
+                            onClick={() => applyCapacityUpdate({ passengers: Math.max(1, store.passengers - 1) })}
                             className="w-6 h-6 rounded bg-slate-900 text-white font-bold flex items-center justify-center text-xs"
                           >
                             -
                           </button>
                           <button
                             type="button"
-                            onClick={() => store.setPassengers(Math.min(16, store.passengers + 1))}
+                            onClick={() => applyCapacityUpdate({ passengers: Math.min(16, store.passengers + 1) })}
                             className="w-6 h-6 rounded bg-slate-900 text-white font-bold flex items-center justify-center text-xs"
                           >
                             +
@@ -581,19 +700,19 @@ export function FullPageBookingClient({ locations, categories, routes, addons }:
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-1.5 text-slate-900 font-bold text-sm">
                           <Briefcase className="w-4 h-4 text-slate-500 shrink-0" />
-                          <span>{store.luggageCount}</span>
+                          <span translate="no" className="notranslate">{store.luggageCount}</span>
                         </div>
                         <div className="flex items-center gap-1">
                           <button
                             type="button"
-                            onClick={() => store.setLuggageCount(Math.max(0, store.luggageCount - 1))}
+                            onClick={() => applyCapacityUpdate({ luggageCount: Math.max(0, store.luggageCount - 1) })}
                             className="w-6 h-6 rounded bg-slate-900 text-white font-bold flex items-center justify-center text-xs"
                           >
                             -
                           </button>
                           <button
                             type="button"
-                            onClick={() => store.setLuggageCount(Math.min(16, store.luggageCount + 1))}
+                            onClick={() => applyCapacityUpdate({ luggageCount: Math.min(16, store.luggageCount + 1) })}
                             className="w-6 h-6 rounded bg-slate-900 text-white font-bold flex items-center justify-center text-xs"
                           >
                             +
@@ -610,7 +729,7 @@ export function FullPageBookingClient({ locations, categories, routes, addons }:
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-1.5 text-slate-900 font-bold text-sm">
                           <Briefcase className="w-4 h-4 text-slate-500 shrink-0" />
-                          <span>{store.handLuggageCount}</span>
+                          <span translate="no" className="notranslate">{store.handLuggageCount}</span>
                         </div>
                         <div className="flex items-center gap-1">
                           <button
@@ -631,6 +750,20 @@ export function FullPageBookingClient({ locations, categories, routes, addons }:
                       </div>
                     </div>
                   </div>
+
+                  {errorMsg && (
+                    <div className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-bold flex items-center gap-2">
+                      <AlertCircle className="w-4 h-4 text-red-600 shrink-0" />
+                      <span>{errorMsg}</span>
+                    </div>
+                  )}
+
+                  {capacityNotice && (
+                    <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-bold flex items-center gap-2">
+                      <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
+                      <span>{capacityNotice}</span>
+                    </div>
+                  )}
 
                   {/* Vehicle Options List */}
                   <div className="space-y-3 pt-2">
@@ -687,14 +820,22 @@ export function FullPageBookingClient({ locations, categories, routes, addons }:
                       },
                     ].map((item) => {
                       const isSelected = store.vehicleTier === item.tier;
+                      const itemCapacityIssue = getCapacityIssue(item.tier, {
+                        passengers: store.passengers,
+                        luggageCount: store.luggageCount,
+                        babySeats: store.babySeats,
+                        boosterSeats: store.boosterSeats,
+                      });
 
                       return (
                         <div
                           key={item.tier}
-                          onClick={() => store.setVehicleTier(item.tier)}
+                          onClick={() => handleSelectVehicle(item.tier)}
                           className={`p-4 rounded-2xl border-2 transition-all cursor-pointer flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 ${
                             isSelected
                               ? 'bg-white border-slate-900 ring-1 ring-slate-900 shadow-sm'
+                              : itemCapacityIssue
+                              ? 'bg-slate-50/70 border-slate-200 opacity-75 hover:opacity-95'
                               : 'bg-white border-slate-200 hover:border-slate-300'
                           }`}
                         >
@@ -710,9 +851,16 @@ export function FullPageBookingClient({ locations, categories, routes, addons }:
                             </div>
 
                             <div className="space-y-1">
-                              <h3 className="text-sm sm:text-base font-extrabold text-slate-900">
-                                {item.title}
-                              </h3>
+                              <div className="flex flex-wrap items-center gap-2">
+                                <h3 className="text-sm sm:text-base font-extrabold text-slate-900">
+                                  {item.title}
+                                </h3>
+                                {itemCapacityIssue && (
+                                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-200">
+                                    Exceeds capacity — upgrades to Van
+                                  </span>
+                                )}
+                              </div>
                               <p className="text-xs text-slate-500 font-medium leading-tight">
                                 {item.desc}
                               </p>
@@ -922,6 +1070,18 @@ export function FullPageBookingClient({ locations, categories, routes, addons }:
 
                   {/* Child & Booster Seat Toggle */}
                   <div className="space-y-3 border-t border-slate-100 pt-4">
+                    {errorMsg && (
+                      <div className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-bold flex items-center gap-2">
+                        <AlertCircle className="w-4 h-4 text-red-600 shrink-0" />
+                        <span>{errorMsg}</span>
+                      </div>
+                    )}
+                    {capacityNotice && (
+                      <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-bold flex items-center gap-2">
+                        <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
+                        <span>{capacityNotice}</span>
+                      </div>
+                    )}
                     <label className="flex items-center gap-2 cursor-pointer">
                       <input
                         type="checkbox"
@@ -935,50 +1095,62 @@ export function FullPageBookingClient({ locations, categories, routes, addons }:
                     </label>
 
                     {showChildSeats && (
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 bg-slate-50 rounded-2xl border border-slate-200 animate-in fade-in">
-                        <div className="space-y-1">
-                          <label className="text-xs font-bold text-slate-700">Baby Seat (0-2 Yrs)</label>
-                          <div className="flex items-center gap-2">
-                            <button
-                              type="button"
-                              onClick={() => store.setBabySeats(store.babySeats - 1)}
-                              className="w-7 h-7 rounded bg-slate-900 text-white font-bold flex items-center justify-center text-xs"
-                            >
-                              -
-                            </button>
-                            <span className="text-sm font-black w-6 text-center">{store.babySeats}</span>
-                            <button
-                              type="button"
-                              onClick={() => store.setBabySeats(store.babySeats + 1)}
-                              className="w-7 h-7 rounded bg-slate-900 text-white font-bold flex items-center justify-center text-xs"
-                            >
-                              +
-                            </button>
+                      <div className="space-y-3 p-4 bg-slate-50 rounded-2xl border border-slate-200 animate-in fade-in">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                          <div className="space-y-1">
+                            <label className="text-xs font-bold text-slate-700">Baby Seat (0-2 Yrs)</label>
+                            <div className="flex items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() => applyCapacityUpdate({ babySeats: Math.max(0, store.babySeats - 1) })}
+                                className="w-7 h-7 rounded bg-slate-900 text-white font-bold flex items-center justify-center text-xs"
+                              >
+                                -
+                              </button>
+                              <span translate="no" className="text-sm font-black w-6 text-center notranslate">{store.babySeats}</span>
+                              <button
+                                type="button"
+                                disabled={store.babySeats + store.boosterSeats >= MAX_TOTAL_CHILD_SEATS}
+                                onClick={() => applyCapacityUpdate({ babySeats: store.babySeats + 1 })}
+                                className="w-7 h-7 rounded bg-slate-900 text-white font-bold flex items-center justify-center text-xs disabled:opacity-40 disabled:cursor-not-allowed"
+                              >
+                                +
+                              </button>
+                            </div>
                           </div>
-                        </div>
 
-                        <div className="space-y-1">
-                          <label className="text-xs font-bold text-slate-700">Child Booster Seat (3-10 Yrs)</label>
-                          <div className="flex items-center gap-2">
-                            <button
-                              type="button"
-                              onClick={() => store.setBoosterSeats(store.boosterSeats - 1)}
-                              className="w-7 h-7 rounded bg-slate-900 text-white font-bold flex items-center justify-center text-xs"
-                            >
-                              -
-                            </button>
-                            <span className="text-sm font-black w-6 text-center">{store.boosterSeats}</span>
-                            <button
-                              type="button"
-                              onClick={() => store.setBoosterSeats(store.boosterSeats + 1)}
-                              className="w-7 h-7 rounded bg-slate-900 text-white font-bold flex items-center justify-center text-xs"
-                            >
-                              +
-                            </button>
+                          <div className="space-y-1">
+                            <label className="text-xs font-bold text-slate-700">Child Booster Seat (3-10 Yrs)</label>
+                            <div className="flex items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() => applyCapacityUpdate({ boosterSeats: Math.max(0, store.boosterSeats - 1) })}
+                                className="w-7 h-7 rounded bg-slate-900 text-white font-bold flex items-center justify-center text-xs"
+                              >
+                                -
+                              </button>
+                              <span translate="no" className="text-sm font-black w-6 text-center notranslate">{store.boosterSeats}</span>
+                              <button
+                                type="button"
+                                disabled={store.babySeats + store.boosterSeats >= MAX_TOTAL_CHILD_SEATS}
+                                onClick={() => applyCapacityUpdate({ boosterSeats: store.boosterSeats + 1 })}
+                                className="w-7 h-7 rounded bg-slate-900 text-white font-bold flex items-center justify-center text-xs disabled:opacity-40 disabled:cursor-not-allowed"
+                              >
+                                +
+                              </button>
+                            </div>
                           </div>
                         </div>
+                        <p className="text-[11px] font-semibold text-slate-500">
+                          Cars fit up to 2 child/booster seats; selecting 3–6 seats automatically upgrades your vehicle to a Van (max 6 child seats total).
+                        </p>
                       </div>
                     )}
+                  </div>
+
+                  {/* Promo / Coupon Code */}
+                  <div className="border-t border-slate-100 pt-4">
+                    <CouponCodeBox subtotalEur={subtotalFare} />
                   </div>
 
                   {/* Driver Notes Textarea */}
@@ -1523,6 +1695,13 @@ export function FullPageBookingClient({ locations, categories, routes, addons }:
                     <span className="bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded text-[10px]">
                       FREE
                     </span>
+                  </div>
+                )}
+
+                {couponDiscount > 0 && store.couponCode && (
+                  <div className="flex items-center justify-between text-[11px] text-emerald-700 font-bold border-t border-slate-200/70 pt-1.5">
+                    <span>Promo ({store.couponCode})</span>
+                    <span>-€{couponDiscount.toFixed(2)}</span>
                   </div>
                 )}
 

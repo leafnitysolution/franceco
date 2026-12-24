@@ -16,6 +16,7 @@ import {
   MapPin,
   Mail,
   Sliders,
+  Ticket,
   Menu,
   X,
 } from 'lucide-react';
@@ -111,6 +112,12 @@ export function AdminNavbar() {
       href: '/ffs-portal-sec-99x/reviews',
       exact: false,
       icon: Star,
+    },
+    {
+      label: 'Coupons',
+      href: '/ffs-portal-sec-99x/coupons',
+      exact: false,
+      icon: Ticket,
     },
     {
       label: 'API & Settings',

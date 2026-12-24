@@ -9,7 +9,9 @@ import { getAdminSession } from '@/lib/auth';
 import { findZoneRoute } from '@/lib/zoneResolver';
 import { headers } from 'next/headers';
 import { getBookingAddons, calculateAddonsTotal } from '@/lib/addons';
-import { getPricingSettings } from '@/lib/settings';
+import { getPricingSettings, invalidateSettingsCache } from '@/lib/settings';
+import { COUPONS_SETTING_KEY } from '@/lib/coupons';
+import { evaluateCoupon, normalizeCouponCode, parseCouponsJson } from '@/lib/couponsShared';
 
 // Simple In-Memory Sliding Window Rate Limiter (10 successful bookings per hour per IP)
 const rateLimitMap = new Map<string, number[]>();
@@ -202,11 +204,12 @@ export async function createBookingAction(formData: BookingFormValues) {
     const addonsFinalTotal = validated.isReturn ? addonsOneWayTotal * 2 : addonsOneWayTotal;
 
     // Exact fare computation server-side: Base vehicle fare + selected add-ons
-    const finalTotalFareEur =
+    const subtotalBeforeDiscountEur =
       (validated.isReturn ? calculatedOneWayFare * 2 : calculatedOneWayFare) + addonsFinalTotal;
+    const requestedCouponCode = validated.couponCode ? normalizeCouponCode(validated.couponCode) : '';
 
     // Format special notes with selected add-ons for dispatch and emails
-    let consolidatedNotes = validated.notes?.trim() || '';
+    let baseNotes = validated.notes?.trim() || '';
     if (selectedAddonObjects.length > 0) {
       const addonsSummary = selectedAddonObjects
         .map(
@@ -214,15 +217,64 @@ export async function createBookingAction(formData: BookingFormValues) {
             `• ${a.title} (+€${a.priceEur.toFixed(2)}${validated.isReturn ? ' x 2 round-trip' : ''})`
         )
         .join('\n');
-      consolidatedNotes = `[SELECTED ADD-ONS & EXTRAS]\n${addonsSummary}${
-        consolidatedNotes ? `\n\n[CUSTOMER NOTES]\n${consolidatedNotes}` : ''
+      baseNotes = `[SELECTED ADD-ONS & EXTRAS]\n${addonsSummary}${
+        baseNotes ? `\n\n[CUSTOMER NOTES]\n${baseNotes}` : ''
       }`;
     }
 
-    // 6. Idempotent Database Transaction
+    // 6. Idempotent Database Transaction (atomically validates & applies promo coupon if supplied)
     const bookingRef = generateBookingRef();
+    let appliedCouponInvalidError: string | null = null;
 
     const booking = await db.$transaction(async (tx) => {
+      let finalTotalFareEur = subtotalBeforeDiscountEur;
+      let consolidatedNotes = baseNotes;
+
+      if (requestedCouponCode) {
+        let rawCouponsValue: string | null = null;
+        try {
+          const lockedRows = await tx.$queryRawUnsafe<Array<{ value: string }>>(
+            `SELECT "value" FROM "SystemSetting" WHERE "key" = $1 FOR UPDATE`,
+            COUPONS_SETTING_KEY
+          );
+          rawCouponsValue = lockedRows[0]?.value ?? null;
+        } catch {
+          const row = await tx.systemSetting.findUnique({
+            where: { key: COUPONS_SETTING_KEY },
+            select: { value: true },
+          });
+          rawCouponsValue = row?.value ?? null;
+        }
+
+        const coupons = parseCouponsJson(rawCouponsValue);
+        const matchedCoupon = coupons.find((c) => c.code === requestedCouponCode);
+        const couponEvaluation = evaluateCoupon(matchedCoupon, subtotalBeforeDiscountEur);
+
+        if (!couponEvaluation.valid || !couponEvaluation.coupon) {
+          appliedCouponInvalidError = couponEvaluation.error || 'Invalid coupon code.';
+          return null;
+        }
+
+        finalTotalFareEur = couponEvaluation.finalTotalEur;
+
+        const updatedCoupons = coupons.map((c) =>
+          c.id === couponEvaluation.coupon!.id
+            ? { ...c, usedCount: (c.usedCount || 0) + 1 }
+            : c
+        );
+
+        await tx.systemSetting.update({
+          where: { key: COUPONS_SETTING_KEY },
+          data: { value: JSON.stringify(updatedCoupons) },
+        });
+        invalidateSettingsCache(COUPONS_SETTING_KEY);
+
+        const couponSummary = `[COUPON APPLIED]\n• Code: ${couponEvaluation.coupon.code} (${couponEvaluation.label} | -€${couponEvaluation.discountAmountEur.toFixed(2)})`;
+        consolidatedNotes = consolidatedNotes
+          ? `${couponSummary}\n\n${consolidatedNotes}`
+          : couponSummary;
+      }
+
       return await tx.booking.create({
         data: {
           bookingRef,
@@ -252,6 +304,13 @@ export async function createBookingAction(formData: BookingFormValues) {
         },
       });
     });
+
+    if (!booking) {
+      return {
+        success: false,
+        error: appliedCouponInvalidError || 'Invalid or expired coupon code. Please review and try again.',
+      };
+    }
 
     // Record successful booking against IP rate limiter (failed attempts are never penalized)
     recordBookingAttempt(clientIp);
@@ -286,6 +345,9 @@ export async function createBookingAction(formData: BookingFormValues) {
     }
 
     revalidatePath('/ffs-portal-sec-99x/bookings');
+    if (requestedCouponCode) {
+      revalidatePath('/ffs-portal-sec-99x/coupons');
+    }
 
     return {
       success: true,

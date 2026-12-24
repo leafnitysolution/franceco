@@ -14,6 +14,34 @@ declare global {
 export function GoogleTranslateBridge() {
   const { currentLanguage } = useLanguage();
 
+  // Guard React DOM reconciliation against Google Translate wrapping text nodes in <font> elements.
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof Node === 'undefined') return;
+    const proto = Node.prototype as Node & { __gtPatched?: boolean };
+    if (proto.__gtPatched) return;
+    proto.__gtPatched = true;
+
+    const originalRemoveChild = Node.prototype.removeChild;
+    Node.prototype.removeChild = function <T extends Node>(this: Node, child: T): T {
+      if (child.parentNode !== this) {
+        return child;
+      }
+      return originalRemoveChild.call(this, child) as T;
+    };
+
+    const originalInsertBefore = Node.prototype.insertBefore;
+    Node.prototype.insertBefore = function <T extends Node>(
+      this: Node,
+      newNode: T,
+      referenceNode: Node | null
+    ): T {
+      if (referenceNode && referenceNode.parentNode !== this) {
+        return newNode;
+      }
+      return originalInsertBefore.call(this, newNode, referenceNode) as T;
+    };
+  }, []);
+
   useEffect(() => {
     if (typeof window === 'undefined') return;
 

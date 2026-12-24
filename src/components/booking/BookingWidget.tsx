@@ -4,9 +4,16 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { createBookingAction } from '@/lib/actions/bookings';
 import { useBookingStore, ServiceMode } from '@/lib/store';
-import { LocationItem, CategoryItem } from '@/types';
+import { LocationItem, CategoryItem, VehicleTier } from '@/types';
+import {
+  VEHICLE_CAPACITIES,
+  MAX_TOTAL_CHILD_SEATS,
+  getCapacityIssue,
+  resolveVehicleForRequirements,
+} from '@/lib/vehicleCapacity';
 import { VehicleCard } from './VehicleCard';
 import { LocationDropdown } from './LocationDropdown';
+import { CouponCodeBox } from './CouponCodeBox';
 import { AddressDetailInput, needsSpecificAddressInput } from './AddressDetailInput';
 import { findZoneRoute } from '@/lib/zoneResolver';
 import { TripAdvisorLockupLogo } from '@/components/UI/TrustBadges';
@@ -70,6 +77,7 @@ export function BookingWidget({
   const { t } = useLanguage();
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [capacityNotice, setCapacityNotice] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
   const [activeDropdown, setActiveDropdown] = useState<'ORIGIN' | 'DESTINATION' | null>(null);
@@ -231,11 +239,97 @@ export function BookingWidget({
   };
 
   const currentPrice = getVehiclePrice(store.vehicleTier);
-  const totalFare = store.isReturn && store.serviceMode !== 'HOURLY_TOUR' ? currentPrice * 2 : currentPrice;
+  const subtotalFare = store.isReturn && store.serviceMode !== 'HOURLY_TOUR' ? currentPrice * 2 : currentPrice;
+  const couponDiscount = Math.min(subtotalFare, store.couponDiscountEur || 0);
+  const totalFare = Math.max(0, Math.round((subtotalFare - couponDiscount) * 100) / 100);
+
+  const applyCapacityUpdate = (next: {
+    vehicleTier?: VehicleTier;
+    passengers?: number;
+    luggageCount?: number;
+    babySeats?: number;
+    boosterSeats?: number;
+  }) => {
+    const passengers = next.passengers ?? store.passengers;
+    const luggageCount = next.luggageCount ?? store.luggageCount;
+    let babySeats = Math.max(0, Math.min(MAX_TOTAL_CHILD_SEATS, next.babySeats ?? store.babySeats));
+    let boosterSeats = Math.max(0, Math.min(MAX_TOTAL_CHILD_SEATS, next.boosterSeats ?? store.boosterSeats));
+
+    if (next.babySeats !== undefined && babySeats + boosterSeats > MAX_TOTAL_CHILD_SEATS) {
+      babySeats = Math.max(0, MAX_TOTAL_CHILD_SEATS - boosterSeats);
+    } else if (next.boosterSeats !== undefined && babySeats + boosterSeats > MAX_TOTAL_CHILD_SEATS) {
+      boosterSeats = Math.max(0, MAX_TOTAL_CHILD_SEATS - babySeats);
+    }
+
+    const activeTier = next.vehicleTier ?? store.vehicleTier;
+
+    if (next.passengers !== undefined) store.setPassengers(passengers);
+    if (next.luggageCount !== undefined) store.setLuggageCount(luggageCount);
+    if (next.babySeats !== undefined) store.setBabySeats(babySeats);
+    if (next.boosterSeats !== undefined) store.setBoosterSeats(boosterSeats);
+
+    const resolution = resolveVehicleForRequirements(activeTier, {
+      passengers,
+      luggageCount,
+      babySeats,
+      boosterSeats,
+    });
+
+    if (resolution.switched) {
+      store.setVehicleTier(resolution.recommendedTier);
+      setCapacityNotice(resolution.notice);
+    } else {
+      if (next.vehicleTier !== undefined) store.setVehicleTier(next.vehicleTier);
+      setCapacityNotice(resolution.fits ? null : resolution.notice);
+    }
+    setErrorMsg(null);
+  };
+
+  const handleSelectVehicle = (tier: VehicleTier) => {
+    const issue = getCapacityIssue(tier, {
+      passengers: store.passengers,
+      luggageCount: store.luggageCount,
+      babySeats: store.babySeats,
+      boosterSeats: store.boosterSeats,
+    });
+    if (issue) {
+      const resolution = resolveVehicleForRequirements(tier, {
+        passengers: store.passengers,
+        luggageCount: store.luggageCount,
+        babySeats: store.babySeats,
+        boosterSeats: store.boosterSeats,
+      });
+      if (resolution.switched) {
+        store.setVehicleTier(resolution.recommendedTier);
+        setCapacityNotice(
+          `${issue} Switched to ${VEHICLE_CAPACITIES[resolution.recommendedTier].label} to fit your booking.`
+        );
+        return;
+      }
+      setCapacityNotice(issue);
+      return;
+    }
+    store.setVehicleTier(tier);
+    setCapacityNotice(null);
+    setErrorMsg(null);
+  };
 
   // Step Nav Validation
   const goToStep2 = () => {
     setErrorMsg(null);
+    const resolution = resolveVehicleForRequirements(store.vehicleTier, {
+      passengers: store.passengers,
+      luggageCount: store.luggageCount,
+      babySeats: store.babySeats,
+      boosterSeats: store.boosterSeats,
+    });
+    if (resolution.switched) {
+      store.setVehicleTier(resolution.recommendedTier);
+      setCapacityNotice(resolution.notice);
+    } else if (!resolution.fits) {
+      setErrorMsg(resolution.notice);
+      return;
+    }
     if (store.serviceMode === 'TRANSFER') {
       if (!store.origin || !store.destination) {
         setErrorMsg('Please select both pickup and drop-off locations.');
@@ -275,6 +369,16 @@ export function BookingWidget({
       setErrorMsg('Please select a vehicle tier.');
       return;
     }
+    const capacityIssue = getCapacityIssue(store.vehicleTier, {
+      passengers: store.passengers,
+      luggageCount: store.luggageCount,
+      babySeats: store.babySeats,
+      boosterSeats: store.boosterSeats,
+    });
+    if (capacityIssue) {
+      setErrorMsg(capacityIssue);
+      return;
+    }
     setStep(3);
   };
 
@@ -292,6 +396,16 @@ export function BookingWidget({
     }
     if (!store.customerPhone.trim()) {
       setErrorMsg('Please enter your phone number.');
+      return;
+    }
+    const capacityIssue = getCapacityIssue(store.vehicleTier, {
+      passengers: store.passengers,
+      luggageCount: store.luggageCount,
+      babySeats: store.babySeats,
+      boosterSeats: store.boosterSeats,
+    });
+    if (capacityIssue) {
+      setErrorMsg(capacityIssue);
       return;
     }
 
@@ -318,11 +432,12 @@ export function BookingWidget({
         luggageCount: store.luggageCount,
         babySeats: store.babySeats,
         boosterSeats: store.boosterSeats,
+        couponCode: store.couponCode || undefined,
         customerName: store.customerName,
         customerEmail: store.customerEmail,
         customerPhone: store.customerPhone,
         notes: store.notes,
-        totalFareEur: totalFare,
+        totalFareEur: subtotalFare,
         website_url: '',
       });
 
@@ -391,6 +506,14 @@ export function BookingWidget({
         <div className="p-2.5 bg-rose-50 border border-rose-200 rounded-xl flex items-center gap-2 text-rose-700 text-xs font-bold animate-in fade-in">
           <AlertCircle className="w-3.5 h-3.5 shrink-0 text-rose-600" />
           <span>{errorMsg}</span>
+        </div>
+      )}
+
+      {/* VEHICLE CAPACITY AUTO-SWITCH / LIMIT NOTICE */}
+      {capacityNotice && (
+        <div className="p-2.5 bg-amber-50 border border-amber-200 rounded-xl flex items-center gap-2 text-amber-800 text-xs font-bold animate-in fade-in">
+          <AlertCircle className="w-3.5 h-3.5 shrink-0 text-amber-600" />
+          <span>{capacityNotice}</span>
         </div>
       )}
 
@@ -809,18 +932,18 @@ export function BookingWidget({
                     Passengers (inc. kids)
                   </label>
                   <div className="flex items-center justify-between">
-                    <span className="text-base font-black text-slate-900 pl-1">{store.passengers}</span>
+                    <span translate="no" className="text-base font-black text-slate-900 pl-1 notranslate">{store.passengers}</span>
                     <div className="flex items-center gap-1">
                       <button
                         type="button"
-                        onClick={() => store.setPassengers(Math.max(1, store.passengers - 1))}
+                        onClick={() => applyCapacityUpdate({ passengers: Math.max(1, store.passengers - 1) })}
                         className="w-6 h-6 sm:w-7 sm:h-7 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-black flex items-center justify-center text-xs shadow-sm transition-all active:scale-95"
                       >
                         <Minus className="w-3 h-3" />
                       </button>
                       <button
                         type="button"
-                        onClick={() => store.setPassengers(Math.min(16, store.passengers + 1))}
+                        onClick={() => applyCapacityUpdate({ passengers: Math.min(16, store.passengers + 1) })}
                         className="w-6 h-6 sm:w-7 sm:h-7 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-black flex items-center justify-center text-xs shadow-sm transition-all active:scale-95"
                       >
                         <Plus className="w-3 h-3" />
@@ -835,18 +958,18 @@ export function BookingWidget({
                     Luggage Count
                   </label>
                   <div className="flex items-center justify-between">
-                    <span className="text-base font-black text-slate-900 pl-1">{store.luggageCount}</span>
+                    <span translate="no" className="text-base font-black text-slate-900 pl-1 notranslate">{store.luggageCount}</span>
                     <div className="flex items-center gap-1">
                       <button
                         type="button"
-                        onClick={() => store.setLuggageCount(Math.max(0, store.luggageCount - 1))}
+                        onClick={() => applyCapacityUpdate({ luggageCount: Math.max(0, store.luggageCount - 1) })}
                         className="w-6 h-6 sm:w-7 sm:h-7 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-black flex items-center justify-center text-xs shadow-sm transition-all active:scale-95"
                       >
                         <Minus className="w-3 h-3" />
                       </button>
                       <button
                         type="button"
-                        onClick={() => store.setLuggageCount(Math.min(16, store.luggageCount + 1))}
+                        onClick={() => applyCapacityUpdate({ luggageCount: Math.min(16, store.luggageCount + 1) })}
                         className="w-6 h-6 sm:w-7 sm:h-7 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-black flex items-center justify-center text-xs shadow-sm transition-all active:scale-95"
                       >
                         <Plus className="w-3 h-3" />
@@ -911,7 +1034,7 @@ export function BookingWidget({
                     }
                     isRoundTrip={store.isReturn && store.serviceMode !== 'HOURLY_TOUR'}
                     isSelected={store.vehicleTier === 'SEDAN'}
-                    onSelect={() => store.setVehicleTier('SEDAN')}
+                    onSelect={() => handleSelectVehicle('SEDAN')}
                   />
                   <VehicleCard
                     tier="BUSINESS_SEDAN"
@@ -928,7 +1051,7 @@ export function BookingWidget({
                     }
                     isRoundTrip={store.isReturn && store.serviceMode !== 'HOURLY_TOUR'}
                     isSelected={store.vehicleTier === 'BUSINESS_SEDAN'}
-                    onSelect={() => store.setVehicleTier('BUSINESS_SEDAN')}
+                    onSelect={() => handleSelectVehicle('BUSINESS_SEDAN')}
                   />
                   <VehicleCard
                     tier="ECONOMY_VAN"
@@ -945,7 +1068,7 @@ export function BookingWidget({
                     }
                     isRoundTrip={store.isReturn && store.serviceMode !== 'HOURLY_TOUR'}
                     isSelected={store.vehicleTier === 'ECONOMY_VAN'}
-                    onSelect={() => store.setVehicleTier('ECONOMY_VAN')}
+                    onSelect={() => handleSelectVehicle('ECONOMY_VAN')}
                   />
                   <VehicleCard
                     tier="BUSINESS_VAN"
@@ -962,7 +1085,7 @@ export function BookingWidget({
                     }
                     isRoundTrip={store.isReturn && store.serviceMode !== 'HOURLY_TOUR'}
                     isSelected={store.vehicleTier === 'BUSINESS_VAN'}
-                    onSelect={() => store.setVehicleTier('BUSINESS_VAN')}
+                    onSelect={() => handleSelectVehicle('BUSINESS_VAN')}
                   />
                   <VehicleCard
                     tier="MINIBUS"
@@ -979,7 +1102,7 @@ export function BookingWidget({
                     }
                     isRoundTrip={store.isReturn && store.serviceMode !== 'HOURLY_TOUR'}
                     isSelected={store.vehicleTier === 'MINIBUS'}
-                    onSelect={() => store.setVehicleTier('MINIBUS')}
+                    onSelect={() => handleSelectVehicle('MINIBUS')}
                   />
                 </div>
               </div>
@@ -1066,11 +1189,11 @@ export function BookingWidget({
                   <label className="text-[10px] font-bold text-slate-700">{t('babyCarSeats')}</label>
                   <select
                     value={store.babySeats}
-                    onChange={(e) => store.setBabySeats(parseInt(e.target.value, 10))}
+                    onChange={(e) => applyCapacityUpdate({ babySeats: parseInt(e.target.value, 10) })}
                     className="w-full bg-slate-100/90 border border-slate-200 rounded-xl px-2.5 py-1.5 text-xs text-slate-900 font-bold focus:outline-none"
                   >
-                    {[0, 1, 2, 3, 4].map((num) => (
-                      <option key={num} value={num}>
+                    {[0, 1, 2, 3, 4, 5, 6].map((num) => (
+                      <option key={num} value={num} disabled={num + store.boosterSeats > MAX_TOTAL_CHILD_SEATS}>
                         {num} Free {num === 1 ? 'Seat' : 'Seats'}
                       </option>
                     ))}
@@ -1081,11 +1204,11 @@ export function BookingWidget({
                   <label className="text-[10px] font-bold text-slate-700">{t('boosterSeats')}</label>
                   <select
                     value={store.boosterSeats}
-                    onChange={(e) => store.setBoosterSeats(parseInt(e.target.value, 10))}
+                    onChange={(e) => applyCapacityUpdate({ boosterSeats: parseInt(e.target.value, 10) })}
                     className="w-full bg-slate-100/90 border border-slate-200 rounded-xl px-2.5 py-1.5 text-xs text-slate-900 font-bold focus:outline-none"
                   >
-                    {[0, 1, 2, 3, 4].map((num) => (
-                      <option key={num} value={num}>
+                    {[0, 1, 2, 3, 4, 5, 6].map((num) => (
+                      <option key={num} value={num} disabled={num + store.babySeats > MAX_TOTAL_CHILD_SEATS}>
                         {num} Free {num === 1 ? 'Seat' : 'Seats'}
                       </option>
                     ))}
@@ -1103,6 +1226,9 @@ export function BookingWidget({
                   />
                 </div>
               </div>
+
+              {/* Promo / Coupon Code */}
+              <CouponCodeBox subtotalEur={subtotalFare} compact />
 
               {/* Summary Ticker Box */}
               <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-1.5 text-xs font-semibold text-slate-800">
@@ -1122,6 +1248,12 @@ export function BookingWidget({
                     {store.pickupDate} at {store.pickupTime}
                   </span>
                 </div>
+                {couponDiscount > 0 && store.couponCode && (
+                  <div className="flex justify-between border-b border-slate-200 pb-1 text-emerald-700 font-bold">
+                    <span>Promo ({store.couponCode}):</span>
+                    <span>-{formatCurrency(couponDiscount)}</span>
+                  </div>
+                )}
                 <div className="flex justify-between items-center pt-0.5">
                   <span className="text-slate-500">Total Fixed Fare ({t('payOnArrival')}):</span>
                   <span className="text-lg font-black text-slate-900">{formatCurrency(totalFare)}</span>
